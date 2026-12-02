@@ -142,27 +142,31 @@ export function App() {
   return (
     <div className="outer-page">
       <div className="prototype-bar">
-        <span className="prototype-bar-label">ต้นแบบในเครื่อง · ข้อมูลสมมติ</span>
-        <div className="prototype-bar-switch" role="tablist" aria-label="สลับมุมมองสาธิต">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'clinic'}
-            className={mode === 'clinic' ? 'active' : ''}
-            onClick={() => switchMode('clinic')}
-          >
-            ฝั่งคลินิก
-          </button>
-          <span className="prototype-bar-sep">|</span>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'admin'}
-            className={mode === 'admin' ? 'active' : ''}
-            onClick={() => switchMode('admin')}
-          >
-            หลังบ้าน ATGG
-          </button>
+        <div
+          className={`prototype-bar-inner ${mode === 'admin' ? 'inner-admin' : 'inner-clinic'}`}
+        >
+          <span className="prototype-bar-label">ต้นแบบในเครื่อง · ข้อมูลสมมติ</span>
+          <div className="prototype-bar-switch" role="tablist" aria-label="สลับมุมมองสาธิต">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'clinic'}
+              className={mode === 'clinic' ? 'active' : ''}
+              onClick={() => switchMode('clinic')}
+            >
+              ฝั่งคลินิก
+            </button>
+            <span className="prototype-bar-sep">|</span>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'admin'}
+              className={mode === 'admin' ? 'active' : ''}
+              onClick={() => switchMode('admin')}
+            >
+              หลังบ้าน ATGG
+            </button>
+          </div>
         </div>
       </div>
 

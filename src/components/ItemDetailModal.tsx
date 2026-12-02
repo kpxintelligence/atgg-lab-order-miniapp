@@ -25,17 +25,7 @@ export function ItemDetailModal({ item, currentCartQty, onClose, onAdd }: ItemDe
       onMaskClick={onClose}
       onClose={onClose}
       position="bottom"
-      bodyStyle={{
-        borderTopLeftRadius: '16px',
-        borderTopRightRadius: '16px',
-        maxHeight: '88vh',
-        maxWidth: '430px',
-        margin: '0 auto',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        background: '#ffffff',
-      }}
+      bodyClassName="detail-popup-body"
     >
       {item && (
         <div className="sheet-shell">
@@ -84,27 +74,29 @@ export function ItemDetailModal({ item, currentCartQty, onClose, onAdd }: ItemDe
               </div>
             </div>
 
-            <List
-              style={{
-                '--font-size': '13px',
-                '--border-top': '1px solid #eceef0',
-                '--border-bottom': '1px solid #eceef0',
-                '--border-inner': '1px solid #eceef0',
-                '--padding-left': '0px',
-                '--padding-right': '0px',
-              }}
-            >
-              <List.Item extra={item.specimen || 'รอ ATGenes ยืนยัน'}>สิ่งส่งตรวจ</List.Item>
-              <List.Item extra={item.turnaroundTime || 'รอ ATGenes ยืนยัน'}>
-                ระยะเวลารายงานผล
-              </List.Item>
-              <List.Item extra={`${item.type || '-'} · ${item.priceUnit || 'ราคาเดียว'}`}>
-                รูปแบบรายการ
-              </List.Item>
-              {item.cpoStarterGroups.length > 0 && (
-                <List.Item extra={item.cpoStarterGroups.join(', ')}>ชุดแนะนำคลินิก</List.Item>
-              )}
-            </List>
+            <div className="sheet-spec-list">
+              <List
+                style={{
+                  '--font-size': '13px',
+                  '--border-top': '1px solid #eceef0',
+                  '--border-bottom': '1px solid #eceef0',
+                  '--border-inner': '1px solid #eceef0',
+                  '--padding-left': '0px',
+                  '--padding-right': '0px',
+                }}
+              >
+                <List.Item extra={item.specimen || 'รอ ATGenes ยืนยัน'}>สิ่งส่งตรวจ</List.Item>
+                <List.Item extra={item.turnaroundTime || 'รอ ATGenes ยืนยัน'}>
+                  ระยะเวลารายงานผล
+                </List.Item>
+                <List.Item extra={`${item.type || '-'} · ${item.priceUnit || 'ราคาเดียว'}`}>
+                  รูปแบบรายการ
+                </List.Item>
+                {item.cpoStarterGroups.length > 0 && (
+                  <List.Item extra={item.cpoStarterGroups.join(', ')}>ชุดแนะนำคลินิก</List.Item>
+                )}
+              </List>
+            </div>
 
             <div className="sheet-block">
               <div className="sheet-block-label">
@@ -134,35 +126,40 @@ export function ItemDetailModal({ item, currentCartQty, onClose, onAdd }: ItemDe
             </div>
           </div>
 
-          <div className="sheet-footer">
-            <Stepper
-              min={1}
-              max={200}
-              value={qty}
-              onChange={(val) => setQty(val)}
-              style={{
-                '--border': '1px solid #dfe2e6',
-                '--border-radius': '6px',
-                '--height': '38px',
-                '--input-width': '38px',
-                '--button-background-color': '#ffffff',
-                '--input-background-color': '#ffffff',
-              }}
-            />
-            <button
-              type="button"
-              className="btn-solid-primary flex-1 tnum"
-              onClick={() => {
-                onAdd(item, qty);
-                onClose();
-              }}
-            >
-              เพิ่มลงตะกร้า · {formatBaht(item.price * qty)}
-            </button>
+          <div className="sheet-footer-wrap">
+            {currentCartQty > 0 && (
+              <div className="sheet-cart-note tnum">
+                มีรายการนี้ในตะกร้าแล้ว {currentCartQty} ชุด
+              </div>
+            )}
+            <div className="sheet-footer">
+              <Stepper
+                min={1}
+                max={200}
+                value={qty}
+                onChange={(val) => setQty(val)}
+                style={{
+                  '--border': '1px solid #dfe2e6',
+                  '--border-radius': '8px',
+                  '--height': '42px',
+                  '--input-width': '38px',
+                  '--button-width': '34px',
+                  '--button-background-color': '#ffffff',
+                  '--input-background-color': '#ffffff',
+                }}
+              />
+              <button
+                type="button"
+                className="btn-solid-primary flex-1 tnum"
+                onClick={() => {
+                  onAdd(item, qty);
+                  onClose();
+                }}
+              >
+                เพิ่มลงตะกร้า · {formatBaht(item.price * qty)}
+              </button>
+            </div>
           </div>
-          {currentCartQty > 0 && (
-            <div className="sheet-cart-note tnum">มีรายการนี้ในตะกร้าแล้ว {currentCartQty} ชุด</div>
-          )}
         </div>
       )}
     </Popup>

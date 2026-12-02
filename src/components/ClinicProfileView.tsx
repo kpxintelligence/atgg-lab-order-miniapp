@@ -58,21 +58,23 @@ export function ClinicProfileView({
         <div className="profile-section-head">
           <h2 className="section-heading">การเชื่อมต่อ LINE (LIFF)</h2>
         </div>
-        <List
-          style={{
-            '--font-size': '13px',
-            '--border-top': '1px solid #eceef0',
-            '--border-bottom': '1px solid #eceef0',
-            '--border-inner': '1px solid #eceef0',
-          }}
-        >
-          <List.Item extra={liffSession.mode === 'liff' ? 'LIFF จริง' : 'โหมดจำลองในเครื่อง'}>
-            สถานะเชื่อมต่อ
-          </List.Item>
-          <List.Item extra={liffSession.displayName}>เจ้าหน้าที่</List.Item>
-          <List.Item extra={liffSession.userId}>LINE User ID</List.Item>
-          <List.Item extra={liffSession.liffId || 'ยังไม่ได้ตั้งค่า'}>LIFF ID</List.Item>
-        </List>
+        <div className="profile-liff-list">
+          <List
+            style={{
+              '--font-size': '13px',
+              '--border-top': '1px solid #eceef0',
+              '--border-bottom': '1px solid #eceef0',
+              '--border-inner': '1px solid #eceef0',
+            }}
+          >
+            <List.Item extra={liffSession.mode === 'liff' ? 'LIFF จริง' : 'โหมดจำลองในเครื่อง'}>
+              สถานะเชื่อมต่อ
+            </List.Item>
+            <List.Item extra={liffSession.displayName}>เจ้าหน้าที่</List.Item>
+            <List.Item extra={liffSession.userId}>LINE User ID</List.Item>
+            <List.Item extra={liffSession.liffId || 'ยังไม่ได้ตั้งค่า'}>LIFF ID</List.Item>
+          </List>
+        </div>
         <p className="profile-footnote">
           เตรียมตัวเชื่อม @line/liff ไว้แล้ว เมื่ออนุมัติใช้จริงให้ใส่ VITE_LIFF_ID ในไฟล์ .env
         </p>

@@ -100,7 +100,7 @@ export function CatalogView({
             style={{
               '--background': '#f4f5f7',
               '--border-radius': '8px',
-              '--height': '34px',
+              '--height': '36px',
               '--padding-left': '10px',
             }}
           />
@@ -155,16 +155,9 @@ export function CatalogView({
             return (
               <div key={item.code} className="catalog-row" role="listitem">
                 <div
-                  className="catalog-row-tap"
+                  className="catalog-row-thumb-tap"
                   onClick={() => onSelectItem(item)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectItem(item);
-                    }
-                  }}
+                  aria-hidden="true"
                 >
                   <ProductThumbnail
                     code={item.code}
@@ -172,61 +165,83 @@ export function CatalogView({
                     category={item.category}
                     variant="thumb"
                   />
+                </div>
 
-                  <div className="catalog-row-info">
-                    <div className="catalog-row-title-line">
-                      <h3 className="catalog-row-title">{item.nameTh}</h3>
-                    </div>
-
+                <div className="catalog-row-info">
+                  <div
+                    className="catalog-row-tap"
+                    onClick={() => onSelectItem(item)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectItem(item);
+                      }
+                    }}
+                  >
+                    <h3 className="catalog-row-title">{item.nameTh}</h3>
                     <div className="catalog-row-meta">
                       <span className="catalog-row-spec">{buildSecondaryMeta(item)}</span>
                       {showStarterTag && <span className="row-tag-rec">แนะนำ</span>}
                     </div>
+                  </div>
 
-                    <div className="catalog-row-bottom">
-                      <div className="catalog-row-price">
-                        <span className="price-now tnum">{formatBaht(item.price)}</span>
-                        {item.normalPrice && item.normalPrice > item.price && (
-                          <span className="price-old tnum">
-                            {item.normalPrice.toLocaleString('th-TH')}
-                          </span>
-                        )}
-                      </div>
+                  <div className="catalog-row-bottom">
+                    <div
+                      className="catalog-row-price"
+                      onClick={() => onSelectItem(item)}
+                    >
+                      <span className="price-now tnum">{formatBaht(item.price)}</span>
+                      {item.normalPrice && item.normalPrice > item.price && (
+                        <span className="price-old tnum">
+                          {item.normalPrice.toLocaleString('th-TH')}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="catalog-row-action">
+                      {qty === 0 ? (
+                        <button
+                          type="button"
+                          className="btn-plus-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onAddToCart(item, 1);
+                          }}
+                          aria-label={`เพิ่ม ${item.nameTh} ลงตะกร้า`}
+                        >
+                          <Plus size={16} strokeWidth={2} />
+                        </button>
+                      ) : (
+                        <div className="qty-inline">
+                          <button
+                            type="button"
+                            className="qty-inline-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAddToCart(item, -1);
+                            }}
+                            aria-label={`ลดจำนวน ${item.nameTh}`}
+                          >
+                            <Minus size={14} strokeWidth={2} />
+                          </button>
+                          <span className="qty-inline-val tnum">{qty}</span>
+                          <button
+                            type="button"
+                            className="qty-inline-btn qty-inline-plus"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAddToCart(item, 1);
+                            }}
+                            aria-label={`เพิ่มจำนวน ${item.nameTh}`}
+                          >
+                            <Plus size={14} strokeWidth={2} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-
-                <div className="catalog-row-action">
-                  {qty === 0 ? (
-                    <button
-                      type="button"
-                      className="btn-plus-sm"
-                      onClick={() => onAddToCart(item, 1)}
-                      aria-label={`เพิ่ม ${item.nameTh} ลงตะกร้า`}
-                    >
-                      <Plus size={16} strokeWidth={2} />
-                    </button>
-                  ) : (
-                    <div className="qty-inline">
-                      <button
-                        type="button"
-                        className="qty-inline-btn"
-                        onClick={() => onAddToCart(item, -1)}
-                        aria-label={`ลดจำนวน ${item.nameTh}`}
-                      >
-                        <Minus size={13} strokeWidth={2} />
-                      </button>
-                      <span className="qty-inline-val tnum">{qty}</span>
-                      <button
-                        type="button"
-                        className="qty-inline-btn qty-inline-plus"
-                        onClick={() => onAddToCart(item, 1)}
-                        aria-label={`เพิ่มจำนวน ${item.nameTh}`}
-                      >
-                        <Plus size={13} strokeWidth={2} />
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
             );
