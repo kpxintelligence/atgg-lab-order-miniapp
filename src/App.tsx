@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Building2,
+  ClipboardList,
   FlaskConical,
   ShoppingCart,
-  ClipboardList,
-  UserCheck,
-  Shield,
-  Smartphone,
 } from 'lucide-react';
 import rawCatalog from './data/catalog.json';
 import { MOCK_CLINICS } from './data/mockClinics';
 import { initLiffSession } from './lib/liffAdapter';
 import { fetchOrders } from './lib/api';
+import { formatBaht } from './lib/format';
 import type {
   CartEntry,
   CatalogDataset,
@@ -89,6 +88,11 @@ export function App() {
     [cart]
   );
 
+  const totalCartPrice = useMemo(
+    () => cart.reduce((sum, entry) => sum + entry.item.price * entry.quantity, 0),
+    [cart]
+  );
+
   const activeClinicOrdersCount = useMemo(
     () =>
       orders.filter(
@@ -133,14 +137,13 @@ export function App() {
     loadOrders();
   }
 
+  const showFloatingCart = mode === 'clinic' && tab === 'catalog' && totalCartKits > 0;
+
   return (
-    <div className="page-canvas">
-      <div className="demo-switcher-bar">
-        <div className="demo-brand-pill">
-          <span className="dot-live" />
-          ต้นแบบในเครื่อง · ข้อมูลสมมติ
-        </div>
-        <div className="mode-toggle" role="tablist" aria-label="สลับมุมมองสาธิต">
+    <div className="outer-page">
+      <div className="prototype-bar">
+        <span className="prototype-bar-label">ต้นแบบในเครื่อง · ข้อมูลสมมติ</span>
+        <div className="prototype-bar-switch" role="tablist" aria-label="สลับมุมมองสาธิต">
           <button
             type="button"
             role="tab"
@@ -148,9 +151,9 @@ export function App() {
             className={mode === 'clinic' ? 'active' : ''}
             onClick={() => switchMode('clinic')}
           >
-            <Smartphone size={14} />
-            ฝั่งคลินิก (MINI App)
+            ฝั่งคลินิก
           </button>
+          <span className="prototype-bar-sep">|</span>
           <button
             type="button"
             role="tab"
@@ -158,56 +161,32 @@ export function App() {
             className={mode === 'admin' ? 'active' : ''}
             onClick={() => switchMode('admin')}
           >
-            <Shield size={14} />
             หลังบ้าน ATGG
           </button>
         </div>
       </div>
 
-      <div className={`app-shell ${mode === 'admin' ? 'shell-admin' : 'shell-mobile'}`}>
-        <header className="app-header">
-          <div className="header-top">
-            <div className="brand-block">
-              <div className="brand-logo">AT</div>
-              <div>
-                <h1>ATGG Lab Order</h1>
-                <p>ผู้ขาย: ATGG · ห้องปฏิบัติการ: ATGenes</p>
-              </div>
-            </div>
-            <span className="liff-chip">
-              {liffSession.mode === 'liff' ? 'LINE LIFF' : 'LIFF Mock'}
-            </span>
-          </div>
-
-          {mode === 'clinic' && (
-            <button
-              type="button"
-              className="clinic-strip"
-              onClick={() => setTab('profile')}
-              title="แตะเพื่อสลับคลินิกสมมติ"
-            >
-              <span className="clinic-strip-name">{activeClinic.clinicName}</span>
-              <span className="clinic-strip-change">เปลี่ยนคลินิก</span>
-            </button>
-          )}
-        </header>
-
-        <main className="app-main">
+      <div className={`app-container ${mode === 'admin' ? 'container-admin' : 'container-clinic'}`}>
+        <main className={`app-content ${showFloatingCart ? 'has-floating-cart' : ''}`}>
           {mode === 'admin' ? (
-            <AdminView
-              orders={orders}
-              loading={ordersLoading}
-              onRefresh={loadOrders}
-              onOrdersChanged={setOrders}
-            />
+            <div className="admin-wrapper">
+              <AdminView
+                orders={orders}
+                loading={ordersLoading}
+                onRefresh={loadOrders}
+                onOrdersChanged={setOrders}
+              />
+            </div>
           ) : (
             <>
               {tab === 'catalog' && (
                 <CatalogView
                   dataset={catalogDataset}
+                  activeClinic={activeClinic}
                   cartQuantities={cartQuantities}
                   onAddToCart={handleUpdateCart}
                   onSelectItem={setSelectedItem}
+                  onOpenClinicProfile={() => setTab('profile')}
                 />
               )}
 
@@ -247,41 +226,58 @@ export function App() {
           )}
         </main>
 
-        {mode === 'clinic' && (
-          <nav className="bottom-nav" aria-label="เมนูหลัก">
+        {showFloatingCart && (
+          <div className="floating-cart-bar-wrap">
             <button
               type="button"
-              className={`nav-item ${tab === 'catalog' ? 'active' : ''}`}
+              className="floating-cart-bar"
+              onClick={() => setTab('cart')}
+            >
+              <div className="floating-cart-left tnum">
+                <span className="floating-cart-count">{totalCartKits} ชุด</span>
+                <span className="floating-cart-sep">·</span>
+                <span className="floating-cart-total">{formatBaht(totalCartPrice)}</span>
+              </div>
+              <span className="floating-cart-cta">ดูตะกร้า</span>
+            </button>
+          </div>
+        )}
+
+        {mode === 'clinic' && (
+          <nav className="bottom-tabbar" aria-label="เมนูหลัก">
+            <button
+              type="button"
+              className={`tabbar-btn ${tab === 'catalog' ? 'active' : ''}`}
               onClick={() => setTab('catalog')}
             >
-              <FlaskConical size={20} />
+              <FlaskConical size={20} strokeWidth={1.75} />
               <span>รายการตรวจ</span>
             </button>
 
             <button
               type="button"
-              className={`nav-item ${tab === 'cart' ? 'active' : ''}`}
+              className={`tabbar-btn ${tab === 'cart' ? 'active' : ''}`}
               onClick={() => setTab('cart')}
             >
-              <div className="nav-icon-wrap">
-                <ShoppingCart size={20} />
-                {totalCartKits > 0 && <span className="nav-badge">{totalCartKits}</span>}
+              <div className="tabbar-icon-box">
+                <ShoppingCart size={20} strokeWidth={1.75} />
+                {totalCartKits > 0 && <span className="tabbar-badge tnum">{totalCartKits}</span>}
               </div>
               <span>ตะกร้า</span>
             </button>
 
             <button
               type="button"
-              className={`nav-item ${tab === 'orders' ? 'active' : ''}`}
+              className={`tabbar-btn ${tab === 'orders' ? 'active' : ''}`}
               onClick={() => {
                 loadOrders();
                 setTab('orders');
               }}
             >
-              <div className="nav-icon-wrap">
-                <ClipboardList size={20} />
+              <div className="tabbar-icon-box">
+                <ClipboardList size={20} strokeWidth={1.75} />
                 {activeClinicOrdersCount > 0 && (
-                  <span className="nav-badge nav-badge-subtle">{activeClinicOrdersCount}</span>
+                  <span className="tabbar-dot" aria-label={`${activeClinicOrdersCount} รายการกำลังดำเนินการ`} />
                 )}
               </div>
               <span>คำสั่งซื้อ</span>
@@ -289,25 +285,24 @@ export function App() {
 
             <button
               type="button"
-              className={`nav-item ${tab === 'profile' ? 'active' : ''}`}
+              className={`tabbar-btn ${tab === 'profile' ? 'active' : ''}`}
               onClick={() => setTab('profile')}
             >
-              <UserCheck size={20} />
+              <Building2 size={20} strokeWidth={1.75} />
               <span>คลินิก</span>
             </button>
           </nav>
         )}
       </div>
 
-      {selectedItem && (
-        <ItemDetailModal
-          item={selectedItem}
-          currentCartQty={cartQuantities[selectedItem.code] || 0}
-          onClose={() => setSelectedItem(null)}
-          onAdd={handleUpdateCart}
-        />
-      )}
+      <ItemDetailModal
+        item={selectedItem}
+        currentCartQty={selectedItem ? cartQuantities[selectedItem.code] || 0 : 0}
+        onClose={() => setSelectedItem(null)}
+        onAdd={handleUpdateCart}
+      />
     </div>
   );
 }
+
 export default App;

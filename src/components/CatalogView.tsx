@@ -1,36 +1,69 @@
 import { useMemo, useState } from 'react';
-import { Search, Plus, Minus, FlaskConical, Info, Sparkles, X } from 'lucide-react';
-import type { CatalogDataset, CatalogItem } from '../types';
+import { SearchBar, Tabs } from 'antd-mobile';
+import { ChevronDown, Minus, Plus } from 'lucide-react';
+import type { CatalogDataset, CatalogItem, MockClinicProfile } from '../types';
 import { formatBaht } from '../lib/format';
 import { ProductThumbnail } from './ProductThumbnail';
 
 interface CatalogViewProps {
   dataset: CatalogDataset;
+  activeClinic: MockClinicProfile;
   cartQuantities: Record<string, number>;
   onAddToCart: (item: CatalogItem, delta: number) => void;
   onSelectItem: (item: CatalogItem) => void;
+  onOpenClinicProfile: () => void;
+}
+
+const RECOMMENDED_TAB = '__recommended__';
+
+function buildSecondaryMeta(item: CatalogItem): string {
+  const parts: string[] = [];
+  if (item.specimen) {
+    parts.push(item.specimen);
+  } else if (item.type) {
+    parts.push(item.type);
+  }
+  if (item.testCount) {
+    parts.push(`${item.testCount} รายการ`);
+  }
+  return parts.join(' · ') || 'ชุดตรวจแล็บ ATGenes';
+}
+
+function shortCategoryTabLabel(cat: string): string {
+  if (cat === 'โรคติดเชื้อและโรคติดต่อทางเพศสัมพันธ์') return 'โรคติดเชื้อ / STD';
+  if (cat === 'ชะลอวัยและเวลเนส') return 'ชะลอวัย';
+  if (cat === 'ตรวจสุขภาพทั่วไป') return 'ตรวจสุขภาพ';
+  return cat;
 }
 
 export function CatalogView({
   dataset,
+  activeClinic,
   cartQuantities,
   onAddToCart,
   onSelectItem,
+  onOpenClinicProfile,
 }: CatalogViewProps) {
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('ทั้งหมด');
-  const [onlyCpoStarter, setOnlyCpoStarter] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>('ทั้งหมด');
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(dataset.items.map((item) => item.category)));
-    return ['ทั้งหมด', ...unique];
+    return [
+      { key: 'ทั้งหมด', title: 'ทั้งหมด' },
+      { key: RECOMMENDED_TAB, title: 'แนะนำคลินิก' },
+      ...unique.map((cat) => ({ key: cat, title: shortCategoryTabLabel(cat) })),
+    ];
   }, [dataset.items]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return dataset.items.filter((item) => {
-      if (onlyCpoStarter && item.cpoStarterGroups.length === 0) return false;
-      if (selectedCategory !== 'ทั้งหมด' && item.category !== selectedCategory) return false;
+      if (activeTab === RECOMMENDED_TAB) {
+        if (item.cpoStarterGroups.length === 0) return false;
+      } else if (activeTab !== 'ทั้งหมด' && item.category !== activeTab) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.nameTh.toLowerCase().includes(q) ||
@@ -40,95 +73,89 @@ export function CatalogView({
         (item.includedTests && item.includedTests.toLowerCase().includes(q))
       );
     });
-  }, [dataset.items, search, selectedCategory, onlyCpoStarter]);
-
-  const cpoCount = useMemo(
-    () => dataset.items.filter((item) => item.cpoStarterGroups.length > 0).length,
-    [dataset.items]
-  );
+  }, [dataset.items, search, activeTab]);
 
   return (
-    <div className="view-stack">
-      <div className="notice-banner notice-info">
-        <Info size={16} className="notice-icon" />
-        <div>
-          <strong>ราคาขายปลีกอ้างอิงจาก ATGenes</strong> ({dataset.extractedAsOf}) — ยังไม่ใช่ราคาส่งสำหรับคลินิก
-          และยังไม่มีการชำระเงินจริงในต้นแบบนี้
+    <div className="catalog-screen">
+      <div className="catalog-sticky-top">
+        <div className="clinic-topbar">
+          <button
+            type="button"
+            className="clinic-select-btn"
+            onClick={onOpenClinicProfile}
+            aria-label="เปลี่ยนคลินิกที่สั่งซื้อ"
+          >
+            <span className="clinic-select-name">{activeClinic.clinicName}</span>
+            <ChevronDown size={15} strokeWidth={1.75} className="clinic-select-chevron" />
+          </button>
+          <span className="topbar-lab-label">ATGG · ATGenes</span>
+        </div>
+
+        <div className="catalog-search-wrap">
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            onClear={() => setSearch('')}
+            placeholder="ค้นหารายการตรวจ เช่น ฮอร์โมน, BRCA, ภูมิแพ้"
+            style={{
+              '--background': '#f4f5f7',
+              '--border-radius': '8px',
+              '--height': '34px',
+              '--padding-left': '10px',
+            }}
+          />
+        </div>
+
+        <div className="catalog-tabs-wrap">
+          <Tabs
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            stretch={false}
+            style={{
+              '--title-font-size': '13px',
+              '--active-line-height': '2px',
+              '--active-title-color': '#0f766e',
+              '--active-line-color': '#0f766e',
+              '--content-padding': '0px',
+            }}
+          >
+            {categories.map((cat) => (
+              <Tabs.Tab title={cat.title} key={cat.key} />
+            ))}
+          </Tabs>
         </div>
       </div>
 
-      <div className="search-box">
-        <Search size={18} className="search-icon" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="ค้นหาชื่อรายการตรวจ รหัส หรือรายการย่อย (เช่น ฮอร์โมน, BRCA)"
-          aria-label="ค้นหารายการตรวจ"
-        />
-        {search && (
-          <button
-            type="button"
-            className="icon-clear"
-            onClick={() => setSearch('')}
-            aria-label="ล้างคำค้นหา"
-          >
-            <X size={16} />
-          </button>
-        )}
-      </div>
-
-      <div className="filter-row">
-        <button
-          type="button"
-          className={`toggle-pill ${onlyCpoStarter ? 'active-starter' : ''}`}
-          onClick={() => setOnlyCpoStarter((v) => !v)}
-        >
-          <Sparkles size={14} />
-          ชุดแนะนำคลินิก ({cpoCount})
-        </button>
-        <span className="result-count">พบ {filteredItems.length} รายการ</span>
-      </div>
-
-      <div className="category-scroll" role="tablist" aria-label="หมวดชุดตรวจ">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            role="tab"
-            aria-selected={selectedCategory === cat}
-            className={`cat-chip ${selectedCategory === cat ? 'active' : ''}`}
-            onClick={() => setSelectedCategory(cat)}
-          >
-            {cat}
-          </button>
-        ))}
+      <div className="catalog-subbar">
+        <span>ราคาขายปลีกอ้างอิง ยังไม่ใช่ราคาส่ง</span>
+        <span className="tnum">{filteredItems.length} รายการ</span>
       </div>
 
       {filteredItems.length === 0 ? (
-        <div className="empty-card">
-          <FlaskConical size={32} />
-          <p>ไม่พบรายการตรวจที่ตรงกับเงื่อนไข</p>
+        <div className="empty-plain">
+          <p>ไม่พบรายการตรวจที่ค้นหา</p>
           <button
             type="button"
-            className="btn-secondary"
+            className="btn-text-action"
             onClick={() => {
               setSearch('');
-              setSelectedCategory('ทั้งหมด');
-              setOnlyCpoStarter(false);
+              setActiveTab('ทั้งหมด');
             }}
           >
-            ล้างตัวกรองทั้งหมด
+            แสดงทั้งหมด
           </button>
         </div>
       ) : (
-        <div className="catalog-list">
+        <div className="catalog-rows" role="list">
           {filteredItems.map((item) => {
             const qty = cartQuantities[item.code] || 0;
+            const showStarterTag =
+              activeTab !== RECOMMENDED_TAB && item.cpoStarterGroups.length > 0;
+
             return (
-              <article key={item.code} className="catalog-card">
+              <div key={item.code} className="catalog-row" role="listitem">
                 <div
-                  className="catalog-card-body"
+                  className="catalog-row-tap"
                   onClick={() => onSelectItem(item)}
                   role="button"
                   tabIndex={0}
@@ -139,80 +166,69 @@ export function CatalogView({
                     }
                   }}
                 >
-                  <div className="catalog-card-row">
-                    <ProductThumbnail
-                      code={item.code}
-                      nameTh={item.nameTh}
-                      category={item.category}
-                      variant="thumb"
-                    />
-                    <div className="catalog-card-content">
-                      <div className="card-badges">
-                        <span className="badge-code">{item.code}</span>
-                        <span className="badge-cat">{item.category}</span>
-                        {item.cpoStarterGroups.length > 0 && (
-                          <span className="badge-starter">แนะนำคลินิก</span>
-                        )}
-                        {item.cpoExclusionNote && (
-                          <span className="badge-muted">นอกชุดเริ่มต้น</span>
-                        )}
-                      </div>
+                  <ProductThumbnail
+                    code={item.code}
+                    nameTh={item.nameTh}
+                    category={item.category}
+                    variant="thumb"
+                  />
 
-                      <h3 className="card-title">{item.nameTh}</h3>
-                      {item.nameEn && <p className="card-subtitle">{item.nameEn}</p>}
+                  <div className="catalog-row-info">
+                    <div className="catalog-row-title-line">
+                      <h3 className="catalog-row-title">{item.nameTh}</h3>
+                    </div>
 
-                      <div className="card-meta">
-                        {item.type && <span>{item.type}</span>}
-                        {item.testCount && <span>• {item.testCount} รายการ</span>}
-                        {item.specimen && <span>• {item.specimen}</span>}
+                    <div className="catalog-row-meta">
+                      <span className="catalog-row-spec">{buildSecondaryMeta(item)}</span>
+                      {showStarterTag && <span className="row-tag-rec">แนะนำ</span>}
+                    </div>
+
+                    <div className="catalog-row-bottom">
+                      <div className="catalog-row-price">
+                        <span className="price-now tnum">{formatBaht(item.price)}</span>
+                        {item.normalPrice && item.normalPrice > item.price && (
+                          <span className="price-old tnum">
+                            {item.normalPrice.toLocaleString('th-TH')}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="catalog-card-footer">
-                  <div className="price-block" onClick={() => onSelectItem(item)}>
-                    <div className="price-main">{formatBaht(item.price)}</div>
-                    <div className="price-sub">
-                      {item.normalPrice && item.normalPrice > item.price ? (
-                        <span className="price-strike">{formatBaht(item.normalPrice)}</span>
-                      ) : null}
-                      <span>{item.priceUnit || 'ราคาอ้างอิง'}</span>
-                    </div>
-                  </div>
-
+                <div className="catalog-row-action">
                   {qty === 0 ? (
                     <button
                       type="button"
-                      className="btn-add"
+                      className="btn-plus-sm"
                       onClick={() => onAddToCart(item, 1)}
+                      aria-label={`เพิ่ม ${item.nameTh} ลงตะกร้า`}
                     >
-                      <Plus size={16} />
-                      ใส่ตะกร้า
+                      <Plus size={16} strokeWidth={2} />
                     </button>
                   ) : (
-                    <div className="stepper">
+                    <div className="qty-inline">
                       <button
                         type="button"
-                        className="stepper-btn"
+                        className="qty-inline-btn"
                         onClick={() => onAddToCart(item, -1)}
-                        aria-label="ลดจำนวน"
+                        aria-label={`ลดจำนวน ${item.nameTh}`}
                       >
-                        <Minus size={14} />
+                        <Minus size={13} strokeWidth={2} />
                       </button>
-                      <span className="stepper-val">{qty}</span>
+                      <span className="qty-inline-val tnum">{qty}</span>
                       <button
                         type="button"
-                        className="stepper-btn"
+                        className="qty-inline-btn qty-inline-plus"
                         onClick={() => onAddToCart(item, 1)}
-                        aria-label="เพิ่มจำนวน"
+                        aria-label={`เพิ่มจำนวน ${item.nameTh}`}
                       >
-                        <Plus size={14} />
+                        <Plus size={13} strokeWidth={2} />
                       </button>
                     </div>
                   )}
                 </div>
-              </article>
+              </div>
             );
           })}
         </div>

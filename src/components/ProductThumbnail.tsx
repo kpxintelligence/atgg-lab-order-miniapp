@@ -21,65 +21,65 @@ interface CategoryVisual {
 
 const CATEGORY_VISUALS: Record<string, CategoryVisual> = {
   ฮอร์โมน: {
-    bg: 'linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%)',
-    accent: '#9d174d',
+    bg: '#f7f3f5',
+    accent: '#6b4c5a',
     shortLabel: 'ฮอร์โมน',
     Icon: Activity,
   },
   ตรวจสุขภาพทั่วไป: {
-    bg: 'linear-gradient(135deg, #ccfbf1 0%, #99f6e4 100%)',
-    accent: '#115e59',
-    shortLabel: 'สุขภาพทั่วไป',
+    bg: '#f2f6f5',
+    accent: '#355c57',
+    shortLabel: 'สุขภาพ',
     Icon: HeartPulse,
   },
   สารบ่งชี้มะเร็ง: {
-    bg: 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)',
-    accent: '#991b1b',
-    shortLabel: 'บ่งชี้มะเร็ง',
+    bg: '#f8f3f3',
+    accent: '#7a4444',
+    shortLabel: 'มะเร็ง',
     Icon: ShieldPlus,
   },
   วิตามินและแร่ธาตุ: {
-    bg: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
-    accent: '#92400e',
-    shortLabel: 'วิตามิน-แร่ธาตุ',
+    bg: '#f8f6f0',
+    accent: '#745e36',
+    shortLabel: 'วิตามิน',
     Icon: Pill,
   },
   ชะลอวัยและเวลเนส: {
-    bg: 'linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%)',
-    accent: '#5b21b6',
+    bg: '#f5f4f8',
+    accent: '#564c73',
     shortLabel: 'ชะลอวัย',
     Icon: Sparkles,
   },
   ยีนและพันธุกรรม: {
-    bg: 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)',
-    accent: '#1e40af',
-    shortLabel: 'พันธุกรรม',
+    bg: '#f2f5f8',
+    accent: '#395575',
+    shortLabel: 'ยีน',
     Icon: Dna,
   },
   ภูมิแพ้: {
-    bg: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)',
-    accent: '#075985',
+    bg: '#f2f6f8',
+    accent: '#3b5d6b',
     shortLabel: 'ภูมิแพ้',
     Icon: Wind,
   },
   โรคติดเชื้อและโรคติดต่อทางเพศสัมพันธ์: {
-    bg: 'linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%)',
-    accent: '#9a3412',
-    shortLabel: 'โรคติดเชื้อ/STD',
+    bg: '#f8f4f1',
+    accent: '#754f3a',
+    shortLabel: 'ติดเชื้อ',
     Icon: ShieldAlert,
   },
   'โควิด-19': {
-    bg: 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)',
-    accent: '#334155',
-    shortLabel: 'โควิด-19',
+    bg: '#f4f5f6',
+    accent: '#4f565e',
+    shortLabel: 'โควิด',
     Icon: FlaskConical,
   },
 };
 
 const DEFAULT_VISUAL: CategoryVisual = {
-  bg: 'linear-gradient(135deg, #e6f6f4 0%, #ccebe7 100%)',
-  accent: '#0f766e',
-  shortLabel: 'ชุดตรวจแล็บ',
+  bg: '#f4f5f6',
+  accent: '#4f565e',
+  shortLabel: 'แล็บ',
   Icon: FlaskConical,
 };
 
@@ -87,7 +87,7 @@ interface ProductThumbnailProps {
   code: string;
   nameTh: string;
   category: string;
-  variant: 'thumb' | 'hero';
+  variant: 'thumb' | 'mini' | 'hero';
 }
 
 export function ProductThumbnail({ code, nameTh, category, variant }: ProductThumbnailProps) {
@@ -97,13 +97,13 @@ export function ProductThumbnail({ code, nameTh, category, variant }: ProductThu
   const Icon = visual.Icon;
 
   if (src && !failed) {
-    if (variant === 'thumb') {
+    if (variant === 'thumb' || variant === 'mini') {
       return (
-        <div className="product-thumb-wrap">
+        <div className={variant === 'mini' ? 'prod-mini-wrap' : 'prod-thumb-wrap'}>
           <img
             src={src}
             alt={nameTh}
-            className="product-thumb-img"
+            className="prod-thumb-img"
             loading="lazy"
             onError={() => setFailed(true)}
           />
@@ -112,47 +112,47 @@ export function ProductThumbnail({ code, nameTh, category, variant }: ProductThu
     }
 
     return (
-      <figure className="product-hero-figure">
-        <div className="product-hero-wrap">
+      <figure className="prod-hero-figure">
+        <div className="prod-hero-wrap">
           <img
             src={src}
             alt={nameTh}
-            className="product-hero-img"
+            className="prod-hero-img"
             onError={() => setFailed(true)}
           />
         </div>
-        <figcaption className="product-hero-caption">
+        <figcaption className="prod-hero-caption">
           รูปประกอบจาก ATGenes ราคาบนรูปเป็นราคาขายปลีก
         </figcaption>
       </figure>
     );
   }
 
-  if (variant === 'thumb') {
+  if (variant === 'thumb' || variant === 'mini') {
     return (
       <div
-        className="product-thumb-wrap product-placeholder-thumb"
-        style={{ background: visual.bg, color: visual.accent }}
+        className={`${variant === 'mini' ? 'prod-mini-wrap' : 'prod-thumb-wrap'} prod-placeholder-thumb`}
+        style={{ backgroundColor: visual.bg, color: visual.accent }}
         aria-label={`ภาพแทนหมวด ${category}`}
       >
-        <Icon size={24} strokeWidth={2} />
-        <span>{visual.shortLabel}</span>
+        <Icon size={variant === 'mini' ? 18 : 20} strokeWidth={1.75} />
+        {variant === 'thumb' && <span>{visual.shortLabel}</span>}
       </div>
     );
   }
 
   return (
-    <figure className="product-hero-figure">
+    <figure className="prod-hero-figure">
       <div
-        className="product-hero-wrap product-placeholder-hero"
-        style={{ background: visual.bg, color: visual.accent }}
+        className="prod-hero-wrap prod-placeholder-hero"
+        style={{ backgroundColor: visual.bg, color: visual.accent }}
         aria-label={`ภาพแทนหมวด ${category}`}
       >
-        <Icon size={44} strokeWidth={1.8} />
+        <Icon size={36} strokeWidth={1.75} />
         <div className="placeholder-hero-title">{category}</div>
         <div className="placeholder-hero-code">{code}</div>
       </div>
-      <figcaption className="product-hero-caption">
+      <figcaption className="prod-hero-caption">
         ยังไม่มีรูปสินค้าจาก ATGenes — แสดงภาพแทนตามหมวดรายการตรวจ
       </figcaption>
     </figure>

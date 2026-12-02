@@ -1,14 +1,6 @@
 import { useState } from 'react';
-import {
-  ClipboardList,
-  ChevronDown,
-  ChevronUp,
-  RefreshCw,
-  MapPin,
-  FileText,
-  CheckCircle2,
-  ShieldCheck,
-} from 'lucide-react';
+import { Tabs } from 'antd-mobile';
+import { ChevronDown, ChevronUp, ClipboardList, RefreshCw } from 'lucide-react';
 import type { LabOrder } from '../types';
 import { ORDERED_STATUS_FLOW, ORDER_STATUS_META } from '../data/mockClinics';
 import { formatBaht, formatThaiDateTime } from '../lib/format';
@@ -24,56 +16,58 @@ export function OrdersView({ orders, currentClinicId, loading, onRefresh }: Orde
   const [scope, setScope] = useState<'clinic' | 'all'>('clinic');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const clinicCount = orders.filter((o) => o.clinicId === currentClinicId).length;
   const visibleOrders =
     scope === 'clinic' ? orders.filter((o) => o.clinicId === currentClinicId) : orders;
 
   return (
-    <div className="view-stack">
-      <div className="orders-toolbar">
-        <div className="segmented">
-          <button
-            type="button"
-            className={scope === 'clinic' ? 'active' : ''}
-            onClick={() => setScope('clinic')}
-          >
-            คลินิกนี้ ({orders.filter((o) => o.clinicId === currentClinicId).length})
-          </button>
-          <button
-            type="button"
-            className={scope === 'all' ? 'active' : ''}
-            onClick={() => setScope('all')}
-          >
-            ทุกคลินิกสมมติ ({orders.length})
-          </button>
-        </div>
+    <div className="page-screen">
+      <div className="screen-header">
+        <h1 className="screen-title">คำสั่งซื้อ</h1>
         <button
           type="button"
-          className="btn-icon-text"
+          className="btn-header-ghost"
           onClick={onRefresh}
           disabled={loading}
           aria-label="รีเฟรชคำสั่งซื้อ"
         >
-          <RefreshCw size={15} className={loading ? 'spin' : ''} />
+          <RefreshCw size={14} strokeWidth={1.75} className={loading ? 'spin' : ''} />
           รีเฟรช
         </button>
       </div>
 
+      <div className="orders-tabs-wrap">
+        <Tabs
+          activeKey={scope}
+          onChange={(k) => setScope(k as 'clinic' | 'all')}
+          style={{
+            '--title-font-size': '13px',
+            '--active-line-height': '2px',
+            '--active-title-color': '#0f766e',
+            '--active-line-color': '#0f766e',
+            '--content-padding': '0px',
+          }}
+        >
+          <Tabs.Tab title={`คลินิกนี้ (${clinicCount})`} key="clinic" />
+          <Tabs.Tab title={`ทุกคลินิกสมมติ (${orders.length})`} key="all" />
+        </Tabs>
+      </div>
+
       {visibleOrders.length === 0 ? (
-        <div className="empty-card">
-          <ClipboardList size={36} />
-          <h3>ยังไม่มีคำสั่งซื้อของคลินิกนี้</h3>
-          <p>เมื่อคลินิกสั่งชุดตรวจจากตะกร้า รายการและสถานะจะปรากฏที่นี่</p>
+        <div className="empty-plain">
+          <ClipboardList size={32} strokeWidth={1.5} className="empty-icon" />
+          <p>ยังไม่มีคำสั่งซื้อของคลินิกนี้</p>
         </div>
       ) : (
-        <div className="order-list">
+        <div className="order-rows">
           {visibleOrders.map((order) => {
             const meta = ORDER_STATUS_META[order.status];
             const isExpanded = expandedId === order.id;
 
             return (
-              <article key={order.id} className="order-card">
+              <article key={order.id} className="order-row-item">
                 <div
-                  className="order-card-head"
+                  className="order-row-head"
                   onClick={() => setExpandedId(isExpanded ? null : order.id)}
                   role="button"
                   tabIndex={0}
@@ -84,115 +78,99 @@ export function OrdersView({ orders, currentClinicId, loading, onRefresh }: Orde
                     }
                   }}
                 >
-                  <div className="order-head-top">
-                    <span className="order-id">{order.id}</span>
-                    <span
-                      className="status-pill"
-                      style={{ color: meta.color, backgroundColor: meta.bg }}
-                    >
+                  <div className="order-row-top">
+                    <span className="order-row-id tnum">{order.id}</span>
+                    <span className="order-status-text" style={{ color: meta.color }}>
                       {meta.label}
                     </span>
                   </div>
 
-                  <div className="order-clinic-name">{order.clinicName}</div>
-                  <div className="order-meta-row">
-                    <span>สั่งเมื่อ {formatThaiDateTime(order.createdAt)}</span>
+                  <div className="order-row-clinic">{order.clinicName}</div>
+
+                  <div className="order-row-meta tnum">
+                    <span>{formatThaiDateTime(order.createdAt)}</span>
                     <span>
-                      {order.totalKits} ชุด · {formatBaht(order.referenceTotal)}
+                      {order.totalKits} ชุด · <strong>{formatBaht(order.referenceTotal)}</strong>
                     </span>
                   </div>
 
                   {order.status !== 'cancelled' && (
-                    <div className="step-bar" aria-label="ความคืบหน้าสถานะ">
+                    <div className="progress-track" aria-label="ความคืบหน้าสถานะ">
                       {ORDERED_STATUS_FLOW.map((stepKey) => {
                         const stepMeta = ORDER_STATUS_META[stepKey];
                         const reached = meta.step >= stepMeta.step;
                         return (
                           <div
                             key={stepKey}
-                            className={`step-dot-wrap ${reached ? 'reached' : ''}`}
-                          >
-                            <div className="step-bar-seg" />
-                            <span>{stepMeta.shortLabel}</span>
-                          </div>
+                            className={`progress-seg ${reached ? 'reached' : ''}`}
+                          />
                         );
                       })}
                     </div>
                   )}
 
-                  <div className="expand-hint">
-                    <span>{isExpanded ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียดและประวัติสถานะ'}</span>
-                    {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  <div className="order-row-expand">
+                    <span>{isExpanded ? 'ซ่อนรายละเอียด' : 'ดูรายการและประวัติสถานะ'}</span>
+                    {isExpanded ? (
+                      <ChevronUp size={15} strokeWidth={1.75} />
+                    ) : (
+                      <ChevronDown size={15} strokeWidth={1.75} />
+                    )}
                   </div>
                 </div>
 
                 {isExpanded && (
-                  <div className="order-card-detail">
-                    <div className="status-explain">
-                      <CheckCircle2 size={15} />
-                      <span>{meta.description}</span>
-                    </div>
+                  <div className="order-row-detail">
+                    <p className="order-detail-status-desc">{meta.description}</p>
 
                     {order.status === 'result_sent_to_doctor' && (
-                      <div className="notice-banner notice-info">
-                        <ShieldCheck size={16} className="notice-icon" />
-                        <span>
-                          รายงานผลฉบับทางการส่งจาก ATGenes ถึงแพทย์ของคลินิกโดยตรง
-                          ไม่มีไฟล์ผลตรวจเก็บในแอปนี้
-                        </span>
+                      <div className="pdpa-strip">
+                        ATGenes ส่งรายงานผลถึงแพทย์คลินิกโดยตรง ไม่มีไฟล์ผลตรวจเก็บในแอปนี้
                       </div>
                     )}
 
-                    <div className="detail-section">
-                      <h4>รายการชุดตรวจ</h4>
-                      <ul className="order-items-ul">
+                    <div className="order-detail-block">
+                      <div className="order-detail-label">รายการชุดตรวจ</div>
+                      <ul className="order-detail-items">
                         {order.items.map((it) => (
                           <li key={it.code}>
-                            <div>
-                              <strong>{it.code}</strong> · {it.nameTh}
-                              {it.specimen && (
-                                <div className="muted-small">สิ่งส่งตรวจ: {it.specimen}</div>
-                              )}
-                            </div>
-                            <div className="order-item-qty">
-                              {it.quantity} ชุด
-                              <div className="muted-small">{formatBaht(it.subtotal)}</div>
-                            </div>
+                            <span>
+                              {it.nameTh} <em className="muted-code">({it.code})</em>
+                            </span>
+                            <span className="tnum order-detail-qty">
+                              {it.quantity} ชุด · {formatBaht(it.subtotal)}
+                            </span>
                           </li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="detail-section">
-                      <h4>
-                        <MapPin size={14} /> ที่อยู่จัดส่งของคลินิก
-                      </h4>
-                      <p className="detail-text">
+                    <div className="order-detail-block">
+                      <div className="order-detail-label">ที่อยู่จัดส่ง</div>
+                      <p className="order-detail-text">
                         {order.deliveryAddress}
                         {order.contactPhone ? ` · โทร. ${order.contactPhone}` : ''}
                       </p>
                     </div>
 
                     {order.note && (
-                      <div className="detail-section">
-                        <h4>
-                          <FileText size={14} /> หมายเหตุจากคลินิก
-                        </h4>
-                        <p className="detail-text">{order.note}</p>
+                      <div className="order-detail-block">
+                        <div className="order-detail-label">หมายเหตุ</div>
+                        <p className="order-detail-text">{order.note}</p>
                       </div>
                     )}
 
-                    <div className="detail-section">
-                      <h4>ประวัติการอัปเดตสถานะ</h4>
-                      <ol className="timeline">
+                    <div className="order-detail-block">
+                      <div className="order-detail-label">ประวัติสถานะ</div>
+                      <ol className="flat-timeline">
                         {[...order.statusHistory].reverse().map((log, idx) => (
                           <li key={`${log.updatedAt}-${idx}`}>
-                            <div className="timeline-title">
+                            <div className="flat-timeline-top">
                               <strong>{ORDER_STATUS_META[log.status].label}</strong>
-                              <span>{formatThaiDateTime(log.updatedAt)}</span>
+                              <span className="tnum">{formatThaiDateTime(log.updatedAt)}</span>
                             </div>
-                            <div className="timeline-note">{log.note}</div>
-                            <div className="timeline-by">โดย: {log.updatedBy}</div>
+                            <div className="flat-timeline-note">{log.note}</div>
+                            <div className="flat-timeline-by">{log.updatedBy}</div>
                           </li>
                         ))}
                       </ol>

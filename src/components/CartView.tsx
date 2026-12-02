@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  ShoppingBag,
-  Plus,
-  Minus,
-  Trash2,
-  ShieldAlert,
   CheckCircle2,
-  MessageSquare,
-  ArrowRight,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
 } from 'lucide-react';
 import type { CartEntry, LabOrder, LiffSession, MockClinicProfile } from '../types';
 import { formatBaht } from '../lib/format';
 import { createOrder } from '../lib/api';
 import { sendOrderSummaryToLine } from '../lib/liffAdapter';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface CartViewProps {
   cart: CartEntry[];
@@ -97,66 +95,67 @@ export function CartView({
 
   if (submittedOrder) {
     return (
-      <div className="view-stack">
-        <div className="success-card">
-          <CheckCircle2 size={44} className="success-icon" />
-          <h2>ส่งคำสั่งซื้อชุดตรวจเรียบร้อย</h2>
-          <p className="success-code">รหัสคำสั่งซื้อ: {submittedOrder.id}</p>
-          <p className="success-desc">
-            บันทึกในระบบต้นแบบแล้ว เจ้าหน้าที่ Sales Admin ของ ATGG สามารถดูและอัปเดตสถานะได้ในหน้า
-            &ldquo;หลังบ้าน ATGG&rdquo;
+      <div className="page-screen">
+        <div className="screen-header">
+          <h1 className="screen-title">ยืนยันคำสั่งซื้อแล้ว</h1>
+        </div>
+
+        <div className="confirm-wrap">
+          <CheckCircle2 size={40} strokeWidth={1.75} className="confirm-icon" />
+          <h2 className="confirm-heading">ส่งคำสั่งซื้อชุดตรวจเรียบร้อย</h2>
+          <div className="confirm-code tnum">{submittedOrder.id}</div>
+          <p className="confirm-sub">
+            บันทึกคำสั่งซื้อแล้ว เจ้าหน้าที่ ATGG สามารถตรวจและเปลี่ยนสถานะได้ในหน้าหลังบ้าน
           </p>
 
-          <div className="summary-box">
-            <div className="summary-row">
+          <div className="kv-flat-box">
+            <div className="kv-flat-row">
               <span>คลินิก</span>
               <strong>{submittedOrder.clinicName}</strong>
             </div>
-            <div className="summary-row">
+            <div className="kv-flat-row">
               <span>จำนวนรวม</span>
-              <strong>{submittedOrder.totalKits} ชุด</strong>
+              <strong className="tnum">{submittedOrder.totalKits} ชุด</strong>
             </div>
-            <div className="summary-row">
+            <div className="kv-flat-row">
               <span>ยอดอ้างอิงราคาปลีก</span>
-              <strong>{formatBaht(submittedOrder.referenceTotal)}</strong>
+              <strong className="tnum">{formatBaht(submittedOrder.referenceTotal)}</strong>
             </div>
-            <div className="summary-row">
+            <div className="kv-flat-row">
               <span>การชำระเงิน</span>
-              <span className="badge-muted">ยังไม่เรียกเก็บเงิน (ต้นแบบ)</span>
+              <span>ยังไม่เรียกเก็บเงิน (ต้นแบบ)</span>
             </div>
           </div>
 
           <button
             type="button"
-            className="btn-line"
+            className="btn-outline-full"
             onClick={handleSimulateLineMessage}
           >
-            <MessageSquare size={17} />
-            ทดสอบข้อความยืนยันเข้าแชท LINE (LIFF)
+            ดูตัวอย่างข้อความยืนยันเข้าแชท LINE
           </button>
 
           {linePreview && (
-            <div className="line-preview-box">
-              <div className="line-preview-reason">{linePreview.reason}</div>
+            <div className="line-preview-flat">
+              <div className="line-preview-note">{linePreview.reason}</div>
               <pre>{linePreview.text}</pre>
             </div>
           )}
 
-          <div className="success-actions">
+          <div className="confirm-actions">
             <button
               type="button"
-              className="btn-primary"
+              className="btn-solid-primary btn-full"
               onClick={() => {
                 setSubmittedOrder(null);
                 onGoToOrders();
               }}
             >
               ติดตามสถานะคำสั่งซื้อ
-              <ArrowRight size={16} />
             </button>
             <button
               type="button"
-              className="btn-secondary"
+              className="btn-text-action"
               onClick={() => {
                 setSubmittedOrder(null);
                 onGoToCatalog();
@@ -172,13 +171,15 @@ export function CartView({
 
   if (cart.length === 0) {
     return (
-      <div className="view-stack">
-        <div className="empty-card">
-          <ShoppingBag size={36} />
-          <h3>ตะกร้าชุดตรวจยังว่างอยู่</h3>
-          <p>เลือกชุดตรวจแล็บจากหน้าแค็ตตาล็อกเพื่อสร้างคำสั่งซื้อสำหรับคลินิก</p>
-          <button type="button" className="btn-primary" onClick={onGoToCatalog}>
-            ไปหน้าแค็ตตาล็อกชุดตรวจ
+      <div className="page-screen">
+        <div className="screen-header">
+          <h1 className="screen-title">ตะกร้าชุดตรวจ</h1>
+        </div>
+        <div className="empty-plain">
+          <ShoppingBag size={32} strokeWidth={1.5} className="empty-icon" />
+          <p>ยังไม่มีชุดตรวจในตะกร้า</p>
+          <button type="button" className="btn-solid-primary" onClick={onGoToCatalog}>
+            เลือกชุดตรวจ
           </button>
         </div>
       </div>
@@ -186,87 +187,95 @@ export function CartView({
   }
 
   return (
-    <form className="view-stack" onSubmit={handleSubmit}>
-      <section className="panel-card">
-        <div className="panel-head">
-          <h3>รายการชุดตรวจที่เลือก ({cart.length} รายการ · {totalKits} ชุด)</h3>
-        </div>
+    <form className="page-screen" onSubmit={handleSubmit}>
+      <div className="screen-header">
+        <h1 className="screen-title">ตะกร้าชุดตรวจ</h1>
+        <span className="screen-header-meta tnum">
+          {cart.length} รายการ · {totalKits} ชุด
+        </span>
+      </div>
 
-        <div className="cart-list">
+      <section className="flat-section">
+        <div className="cart-rows">
           {cart.map(({ item, quantity }) => (
-            <div key={item.code} className="cart-item">
-              <div className="cart-item-info">
-                <div className="badge-code">{item.code}</div>
-                <div className="cart-item-name">{item.nameTh}</div>
-                <div className="cart-item-price">
+            <div key={item.code} className="cart-row">
+              <ProductThumbnail
+                code={item.code}
+                nameTh={item.nameTh}
+                category={item.category}
+                variant="mini"
+              />
+              <div className="cart-row-main">
+                <div className="cart-row-name">{item.nameTh}</div>
+                <div className="cart-row-sub tnum">
                   {formatBaht(item.price)} × {quantity} ={' '}
                   <strong>{formatBaht(item.price * quantity)}</strong>
                 </div>
-              </div>
-              <div className="cart-item-controls">
-                <div className="stepper">
+                <div className="cart-row-controls">
+                  <div className="qty-inline">
+                    <button
+                      type="button"
+                      className="qty-inline-btn"
+                      onClick={() => onUpdateQty(item.code, -1)}
+                      aria-label={`ลดจำนวน ${item.nameTh}`}
+                    >
+                      <Minus size={13} strokeWidth={2} />
+                    </button>
+                    <span className="qty-inline-val tnum">{quantity}</span>
+                    <button
+                      type="button"
+                      className="qty-inline-btn qty-inline-plus"
+                      onClick={() => onUpdateQty(item.code, 1)}
+                      aria-label={`เพิ่มจำนวน ${item.nameTh}`}
+                    >
+                      <Plus size={13} strokeWidth={2} />
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    className="stepper-btn"
-                    onClick={() => onUpdateQty(item.code, -1)}
-                    aria-label="ลดจำนวน"
+                    className="btn-remove-ghost"
+                    onClick={() => onRemove(item.code)}
+                    aria-label={`ลบ ${item.nameTh}`}
                   >
-                    <Minus size={14} />
-                  </button>
-                  <span className="stepper-val">{quantity}</span>
-                  <button
-                    type="button"
-                    className="stepper-btn"
-                    onClick={() => onUpdateQty(item.code, 1)}
-                    aria-label="เพิ่มจำนวน"
-                  >
-                    <Plus size={14} />
+                    <Trash2 size={15} strokeWidth={1.75} />
+                    ลบ
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn-trash"
-                  onClick={() => onRemove(item.code)}
-                  aria-label="ลบรายการ"
-                >
-                  <Trash2 size={16} />
-                </button>
               </div>
             </div>
           ))}
         </div>
 
-        <div className="cart-total-box">
-          <div className="summary-row">
+        <div className="cart-summary-flat">
+          <div className="kv-flat-row">
             <span>จำนวนชุดตรวจรวม</span>
-            <strong>{totalKits} ชุด</strong>
+            <strong className="tnum">{totalKits} ชุด</strong>
           </div>
-          <div className="summary-row total-highlight">
+          <div className="kv-flat-row kv-total">
             <span>ยอดรวมอ้างอิง (ราคาปลีก)</span>
-            <strong>{formatBaht(referenceTotal)}</strong>
+            <strong className="tnum">{formatBaht(referenceTotal)}</strong>
           </div>
-          <p className="muted-small">
-            * ต้นแบบยังไม่มีระบบชำระเงินจริง และยังไม่ได้คำนวณราคาส่งสำหรับคลินิก
+          <p className="cart-disclaimer">
+            ราคาขายปลีกอ้างอิงจาก ATGenes (28 พ.ย. 2569) ยังไม่ใช่ราคาส่งสำหรับคลินิก
+            และยังไม่มีการชำระเงินจริงในต้นแบบนี้
           </p>
         </div>
       </section>
 
-      <section className="panel-card">
-        <div className="panel-head">
-          <h3>ข้อมูลจัดส่งชุดตรวจของคลินิก</h3>
-          <span className="badge-muted">ข้อมูลสมมติ</span>
+      <div className="section-gap" />
+
+      <section className="flat-section form-section">
+        <div className="section-label-row">
+          <h2 className="section-heading">ข้อมูลจัดส่งของคลินิก</h2>
+          <span className="section-hint">ข้อมูลสมมติ</span>
         </div>
 
-        <div className="notice-banner notice-warn">
-          <ShieldAlert size={18} className="notice-icon" />
-          <div>
-            <strong>ห้ามกรอกข้อมูลคนไข้</strong> — ไม่ใส่ชื่อคนไข้ เลขบัตรประชาชน วันเกิด หรืออาการ
-            ในฟอร์มนี้ (ตามนโยบาย PDPA ของต้นแบบ)
-          </div>
+        <div className="pdpa-strip">
+          ห้ามกรอกชื่อ-นามสกุล เลขบัตรประชาชน วันเกิด หรือข้อมูลสุขภาพคนไข้ในฟอร์มนี้
         </div>
 
-        <div className="form-group">
-          <label htmlFor="clinicName">ชื่อคลินิก *</label>
+        <div className="field-block">
+          <label htmlFor="clinicName">ชื่อคลินิก</label>
           <input
             id="clinicName"
             type="text"
@@ -276,9 +285,9 @@ export function CartView({
           />
         </div>
 
-        <div className="form-row-2">
-          <div className="form-group">
-            <label htmlFor="staffName">เจ้าหน้าที่ผู้สั่ง *</label>
+        <div className="field-grid-2">
+          <div className="field-block">
+            <label htmlFor="staffName">เจ้าหน้าที่ผู้สั่ง</label>
             <input
               id="staffName"
               type="text"
@@ -287,7 +296,7 @@ export function CartView({
               onChange={(e) => setStaffName(e.target.value)}
             />
           </div>
-          <div className="form-group">
+          <div className="field-block">
             <label htmlFor="contactPhone">เบอร์ติดต่อคลินิก</label>
             <input
               id="contactPhone"
@@ -298,8 +307,8 @@ export function CartView({
           </div>
         </div>
 
-        <div className="form-group">
-          <label htmlFor="deliveryAddress">ที่อยู่จัดส่งชุดตรวจ / จุดรับสิ่งส่งตรวจของคลินิก *</label>
+        <div className="field-block">
+          <label htmlFor="deliveryAddress">ที่อยู่จัดส่งชุดตรวจ / จุดรับสิ่งส่งตรวจ</label>
           <textarea
             id="deliveryAddress"
             rows={3}
@@ -310,22 +319,24 @@ export function CartView({
           />
         </div>
 
-        <div className="form-group">
+        <div className="field-block">
           <label htmlFor="orderNote">หมายเหตุถึง ATGG (ถ้ามี)</label>
           <textarea
             id="orderNote"
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="เช่น ช่วงเวลารับพัสดุที่สะดวก หรือจำนวนบาร์โค้ดที่ต้องการ (ห้ามใส่ข้อมูลคนไข้)"
+            placeholder="เช่น ช่วงเวลารับชุดตรวจที่สะดวก (ห้ามใส่ข้อมูลคนไข้)"
           />
         </div>
 
-        {error && <div className="error-banner">{error}</div>}
+        {error && <div className="inline-error">{error}</div>}
 
-        <button type="submit" className="btn-primary btn-full" disabled={submitting}>
-          {submitting ? 'กำลังบันทึกคำสั่งซื้อ...' : 'ยืนยันคำสั่งซื้อชุดตรวจ (ต้นแบบ)'}
-        </button>
+        <div className="form-submit-wrap">
+          <button type="submit" className="btn-solid-primary btn-full" disabled={submitting}>
+            {submitting ? 'กำลังบันทึกคำสั่งซื้อ...' : 'ยืนยันคำสั่งซื้อชุดตรวจ (ต้นแบบ)'}
+          </button>
+        </div>
       </section>
     </form>
   );
