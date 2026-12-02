@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Search, Plus, Minus, FlaskConical, Info, Sparkles, X } from 'lucide-react';
 import type { CatalogDataset, CatalogItem } from '../types';
 import { formatBaht } from '../lib/format';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface CatalogViewProps {
   dataset: CatalogDataset;
@@ -138,24 +139,34 @@ export function CatalogView({
                     }
                   }}
                 >
-                  <div className="card-badges">
-                    <span className="badge-code">{item.code}</span>
-                    <span className="badge-cat">{item.category}</span>
-                    {item.cpoStarterGroups.length > 0 && (
-                      <span className="badge-starter">แนะนำคลินิก</span>
-                    )}
-                    {item.cpoExclusionNote && (
-                      <span className="badge-muted">นอกชุดเริ่มต้น</span>
-                    )}
-                  </div>
+                  <div className="catalog-card-row">
+                    <ProductThumbnail
+                      code={item.code}
+                      nameTh={item.nameTh}
+                      category={item.category}
+                      variant="thumb"
+                    />
+                    <div className="catalog-card-content">
+                      <div className="card-badges">
+                        <span className="badge-code">{item.code}</span>
+                        <span className="badge-cat">{item.category}</span>
+                        {item.cpoStarterGroups.length > 0 && (
+                          <span className="badge-starter">แนะนำคลินิก</span>
+                        )}
+                        {item.cpoExclusionNote && (
+                          <span className="badge-muted">นอกชุดเริ่มต้น</span>
+                        )}
+                      </div>
 
-                  <h3 className="card-title">{item.nameTh}</h3>
-                  {item.nameEn && <p className="card-subtitle">{item.nameEn}</p>}
+                      <h3 className="card-title">{item.nameTh}</h3>
+                      {item.nameEn && <p className="card-subtitle">{item.nameEn}</p>}
 
-                  <div className="card-meta">
-                    {item.type && <span>{item.type}</span>}
-                    {item.testCount && <span>• {item.testCount} รายการ</span>}
-                    {item.specimen && <span>• {item.specimen}</span>}
+                      <div className="card-meta">
+                        {item.type && <span>{item.type}</span>}
+                        {item.testCount && <span>• {item.testCount} รายการ</span>}
+                        {item.specimen && <span>• {item.specimen}</span>}
+                      </div>
+                    </div>
                   </div>
                 </div>
 

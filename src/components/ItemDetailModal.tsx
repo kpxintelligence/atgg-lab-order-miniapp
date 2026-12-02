@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Plus, Minus, TestTube2, Clock, FileText, Tag, AlertCircle } from 'lucide-react';
 import type { CatalogItem } from '../types';
 import { formatBaht } from '../lib/format';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface ItemDetailModalProps {
   item: CatalogItem;
@@ -34,6 +35,13 @@ export function ItemDetailModal({ item, currentCartQty, onClose, onAdd }: ItemDe
         </div>
 
         <div className="modal-body">
+          <ProductThumbnail
+            code={item.code}
+            nameTh={item.nameTh}
+            category={item.category}
+            variant="hero"
+          />
+
           <div className="detail-price-box">
             <div>
               <div className="detail-price-label">

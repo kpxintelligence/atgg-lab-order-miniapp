@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3456';
 
 async function run() {
@@ -75,10 +79,28 @@ async function run() {
   assert.equal(updated.status, 'confirmed');
   assert.equal(updated.statusHistory.length, 2);
 
-  // 7. Reset back to clean 3 seed orders after test
+  // 7. Verify all 37 mapped product images are served as image/jpeg
+  const manifest = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '../src/data/productImages.json'), 'utf-8')
+  );
+  const withImage = Object.entries(manifest.items).filter(([, entry]) => Boolean(entry.image));
+  const withoutImage = Object.entries(manifest.items).filter(([, entry]) => !entry.image);
+  assert.equal(withImage.length, 37, 'expected 37 items with images');
+  assert.equal(withoutImage.length, 4, 'expected 4 items without images');
+
+  for (const [code, entry] of withImage) {
+    const imgRes = await fetch(`${BASE}${entry.image}`);
+    assert.equal(imgRes.status, 200, `image ${code} failed with HTTP ${imgRes.status}`);
+    assert.ok(
+      (imgRes.headers.get('content-type') || '').includes('image/jpeg'),
+      `image ${code} wrong content-type`
+    );
+  }
+
+  // 8. Reset back to clean 3 seed orders after test
   await fetch(`${BASE}/api/reset`, { method: 'POST' });
 
-  console.log('ALL API TESTS PASSED (7/7)');
+  console.log('ALL API TESTS PASSED (8/8, including 37/37 product images)');
 }
 
 run().catch((err) => {
