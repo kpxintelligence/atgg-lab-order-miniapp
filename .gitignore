@@ -4,5 +4,8 @@ dist/
 .env.local
 .env.*.local
 data/orders.json
+data/clinics.json
+data/line-dispatch-log.json
+data/uploads/
 *.log
 .DS_Store

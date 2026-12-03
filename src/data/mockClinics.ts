@@ -1,4 +1,107 @@
-import type { MockClinicProfile, OrderStatus } from '../types';
+import type {
+  ClinicStorefront,
+  LinePayMode,
+  MockClinicProfile,
+  OrderStatus,
+  PaymentMethodMock,
+} from '../types';
+
+export const FALLBACK_CLINIC_STOREFRONTS: ClinicStorefront[] = [
+  {
+    slug: 'lumpini-wellness',
+    clinicId: 'CLN-DEMO-01',
+    name: 'คลินิกความงาม ลุมพินี เวลเนส (สมมติ)',
+    clinicType: 'ความงาม / ชะลอวัย',
+    tagline: 'โปรแกรมตรวจสุขภาพเชิงลึก ชะลอวัย และสมดุลฮอร์โมน โดยแพทย์เฉพาะทาง (ข้อมูลสมมติ)',
+    staffName: 'คุณพิมพ์ชนก ใจดี (สมมติ)',
+    staffRole: 'พยาบาลผู้ประสานงานคลินิก',
+    lineUserId: 'U_MOCK_CLINIC_STAFF_01',
+    contactPhone: '02-000-0101 (เบอร์สมมติ)',
+    deliveryAddress: 'อาคารตัวอย่าง ชั้น 3 ถ.วิทยุ แขวงลุมพินี เขตปทุมวัน กรุงเทพฯ 10330',
+    logoUrl: null,
+    coverUrl: null,
+    lineOaUrl: 'https://line.me/R/ti/p/@demo-lumpini-wellness',
+    lineOaHandle: '@demo-lumpini-wellness (สมมติ)',
+    lineMessagingWebhookReady: false,
+    promptPayEnabled: true,
+    promptPayId: '080-000-0101',
+    promptPayAccountName: 'บจก. ลุมพินี เวลเนส คลินิก (บัญชีสมมติ)',
+    linePayEnabled: true,
+    linePayMode: 'direct_kyc',
+    linePayMerchantLabel: 'LINE Pay (Thailand) · ร้านค้าสมมติ (ยังไม่เชื่อมต่อจริง)',
+    pricingOverrides: {
+      'ATG-H09': { enabled: true, clinicPrice: 8900 },
+      'ATG-W03': { enabled: true, clinicPrice: 2990 },
+      'ATG-H01': { enabled: true, clinicPrice: 890 },
+    },
+    updatedAt: '2026-12-02T09:00:00+07:00',
+  },
+  {
+    slug: 'sathorn-care',
+    clinicId: 'CLN-DEMO-02',
+    name: 'คลินิกสูตินรีเวช สาทรแคร์ (สมมติ)',
+    clinicType: 'สูตินรีเวช / มีบุตรยาก',
+    tagline: 'ตรวจคัดกรองพันธุกรรม สุขภาพสตรี และเตรียมความพร้อมก่อนตั้งครรภ์ (ข้อมูลสมมติ)',
+    staffName: 'คุณณัฐพล รักษาการ (สมมติ)',
+    staffRole: 'เจ้าหน้าที่รับส่งสิ่งส่งตรวจ',
+    lineUserId: 'U_MOCK_CLINIC_STAFF_02',
+    contactPhone: '02-000-0202 (เบอร์สมมติ)',
+    deliveryAddress: 'เลขที่ 99/9 อาคารสมมติ ถ.สาทรใต้ แขวงยานนาวา เขตสาทร กรุงเทพฯ 10120',
+    logoUrl: null,
+    coverUrl: null,
+    lineOaUrl: 'https://line.me/R/ti/p/@demo-sathorn-care',
+    lineOaHandle: '@demo-sathorn-care (สมมติ)',
+    lineMessagingWebhookReady: false,
+    promptPayEnabled: true,
+    promptPayId: '0105500000202',
+    promptPayAccountName: 'คลินิกสูตินรีเวช สาทรแคร์ (บัญชีสมมติ)',
+    linePayEnabled: false,
+    linePayMode: 'gateway_omise',
+    linePayMerchantLabel: 'Omise Payment Gateway · โหมดสาธิต (ยังไม่เชื่อมต่อจริง)',
+    pricingOverrides: {
+      'ATG-G04': { enabled: true, clinicPrice: 19500 },
+      'ATG-G05': { enabled: true, clinicPrice: 16500 },
+    },
+    updatedAt: '2026-12-02T09:00:00+07:00',
+  },
+  {
+    slug: 'ari-medical',
+    clinicId: 'CLN-DEMO-03',
+    name: 'คลินิกเวชกรรม อารีย์ เมดิคอล (สมมติ)',
+    clinicType: 'เวชกรรมทั่วไป',
+    tagline: 'ตรวจสุขภาพประจำปี คัดกรองโรคติดเชื้อ และภูมิแพ้ครบวงจร (ข้อมูลสมมติ)',
+    staffName: 'คุณสุภาวดี สมมติกุล (สมมติ)',
+    staffRole: 'ผู้จัดการคลินิก',
+    lineUserId: 'U_MOCK_CLINIC_STAFF_03',
+    contactPhone: '02-000-0303 (เบอร์สมมติ)',
+    deliveryAddress: 'ซอยอารีย์ตัวอย่าง ถ.พหลโยธิน แขวงสามเสนใน เขตพญาไท กรุงเทพฯ 10400',
+    logoUrl: null,
+    coverUrl: null,
+    lineOaUrl: 'https://line.me/R/ti/p/@demo-ari-medical',
+    lineOaHandle: '@demo-ari-medical (สมมติ)',
+    lineMessagingWebhookReady: false,
+    promptPayEnabled: true,
+    promptPayId: '080-000-0303',
+    promptPayAccountName: 'อารีย์ เมดิคอล คลินิก (บัญชีสมมติ)',
+    linePayEnabled: true,
+    linePayMode: 'gateway_2c2p',
+    linePayMerchantLabel: '2C2P Payment Gateway · โหมดสาธิต (ยังไม่เชื่อมต่อจริง)',
+    pricingOverrides: {},
+    updatedAt: '2026-12-02T09:00:00+07:00',
+  },
+];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethodMock, string> = {
+  promptpay_mock: 'PromptPay QR (ต้นแบบสมมติ)',
+  linepay_mock: 'LINE Pay Thailand (ต้นแบบสมมติ)',
+  b2b_invoice_mock: 'ส่งคำสั่งตรง ATGG (ยังไม่เรียกเก็บเงิน)',
+};
+
+export const LINE_PAY_MODE_LABELS: Record<LinePayMode, string> = {
+  direct_kyc: 'บัญชีร้านค้า LINE Pay (Thailand) ที่ผ่าน KYC',
+  gateway_omise: 'ผ่านตัวกลางชำระเงิน Omise',
+  gateway_2c2p: 'ผ่านตัวกลางชำระเงิน 2C2P',
+};
 
 export const MOCK_CLINICS: MockClinicProfile[] = [
   {

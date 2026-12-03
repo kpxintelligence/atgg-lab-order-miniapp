@@ -1,17 +1,34 @@
 import { useMemo, useState } from 'react';
-import { SearchBar, Tabs } from 'antd-mobile';
-import { ChevronDown, Minus, Plus } from 'lucide-react';
-import type { CatalogDataset, CatalogItem, MockClinicProfile } from '../types';
+import { CenterPopup, Popup, SearchBar, Tabs } from 'antd-mobile';
+import {
+  Building2,
+  Check,
+  ChevronDown,
+  Copy,
+  MessageCircle,
+  Minus,
+  Plus,
+  Settings2,
+  X,
+} from 'lucide-react';
+import type { CatalogDataset, CatalogItem, ClinicStorefront } from '../types';
 import { formatBaht } from '../lib/format';
+import {
+  getClinicSellingPrice,
+  hasCustomClinicPrice,
+  isItemEnabledForClinic,
+} from '../lib/pricing';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import { ProductThumbnail } from './ProductThumbnail';
 
 interface CatalogViewProps {
   dataset: CatalogDataset;
-  activeClinic: MockClinicProfile;
+  activeClinic: ClinicStorefront;
   cartQuantities: Record<string, number>;
   onAddToCart: (item: CatalogItem, delta: number) => void;
   onSelectItem: (item: CatalogItem) => void;
   onOpenClinicProfile: () => void;
+  onOpenClinicAdmin: () => void;
 }
 
 const RECOMMENDED_TAB = '__recommended__';
@@ -43,22 +60,31 @@ export function CatalogView({
   onAddToCart,
   onSelectItem,
   onOpenClinicProfile,
+  onOpenClinicAdmin,
 }: CatalogViewProps) {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<string>('ทั้งหมด');
+  const [showLineSheet, setShowLineSheet] = useState(false);
+  const [copiedLineUrl, setCopiedLineUrl] = useState(false);
+  const isCenteredModal = useMediaQuery('(min-width: 640px)');
+
+  const enabledItems = useMemo(
+    () => dataset.items.filter((item) => isItemEnabledForClinic(activeClinic, item.code)),
+    [dataset.items, activeClinic]
+  );
 
   const categories = useMemo(() => {
-    const unique = Array.from(new Set(dataset.items.map((item) => item.category)));
+    const unique = Array.from(new Set(enabledItems.map((item) => item.category)));
     return [
       { key: 'ทั้งหมด', title: 'ทั้งหมด' },
       { key: RECOMMENDED_TAB, title: 'แนะนำคลินิก' },
       ...unique.map((cat) => ({ key: cat, title: shortCategoryTabLabel(cat) })),
     ];
-  }, [dataset.items]);
+  }, [enabledItems]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return dataset.items.filter((item) => {
+    return enabledItems.filter((item) => {
       if (activeTab === RECOMMENDED_TAB) {
         if (item.cpoStarterGroups.length === 0) return false;
       } else if (activeTab !== 'ทั้งหมด' && item.category !== activeTab) {
@@ -73,24 +99,94 @@ export function CatalogView({
         (item.includedTests && item.includedTests.toLowerCase().includes(q))
       );
     });
-  }, [dataset.items, search, activeTab]);
+  }, [enabledItems, search, activeTab]);
+
+  async function handleCopyLineOa() {
+    if (!activeClinic.lineOaUrl) return;
+    try {
+      await navigator.clipboard.writeText(activeClinic.lineOaUrl);
+      setCopiedLineUrl(true);
+      setTimeout(() => setCopiedLineUrl(false), 1800);
+    } catch {
+      // ignore clipboard errors in restricted browsers
+    }
+  }
 
   return (
     <div className="catalog-screen">
-      <div className="catalog-sticky-top">
-        <div className="clinic-topbar">
-          <button
-            type="button"
-            className="clinic-select-btn"
-            onClick={onOpenClinicProfile}
-            aria-label="เปลี่ยนคลินิกที่สั่งซื้อ"
-          >
-            <span className="clinic-select-name">{activeClinic.clinicName}</span>
-            <ChevronDown size={15} strokeWidth={1.75} className="clinic-select-chevron" />
-          </button>
-          <span className="topbar-lab-label">ATGG · ATGenes</span>
+      {/* Storefront Hero Banner (Cover + Logo + Clinic Name + LINE OA CTA) */}
+      <section className="storefront-hero" aria-label="ข้อมูลหน้าร้านคลินิก">
+        <div
+          className="storefront-hero-cover"
+          style={
+            activeClinic.coverUrl
+              ? { backgroundImage: `url(${activeClinic.coverUrl})` }
+              : undefined
+          }
+        >
+          <div className="storefront-hero-scrim" />
+          <div className="storefront-hero-top-actions">
+            <span className="storefront-hero-badge">ATGG · ATGenes</span>
+            <button
+              type="button"
+              className="storefront-hero-settings-btn"
+              onClick={onOpenClinicAdmin}
+              aria-label="ตั้งค่าหน้าร้านคลินิก"
+            >
+              <Settings2 size={13} strokeWidth={2} />
+              <span>ตั้งค่าร้าน</span>
+            </button>
+          </div>
         </div>
 
+        <div className="storefront-hero-body">
+          <div className="storefront-logo-box">
+            {activeClinic.logoUrl ? (
+              <img src={activeClinic.logoUrl} alt={`โลโก้ ${activeClinic.name}`} />
+            ) : (
+              <Building2 size={22} strokeWidth={1.75} />
+            )}
+          </div>
+
+          <div className="storefront-hero-info">
+            <button
+              type="button"
+              className="storefront-clinic-switch"
+              onClick={onOpenClinicProfile}
+              aria-label="สลับคลินิกสมมติ"
+            >
+              <span className="storefront-hero-name">{activeClinic.name}</span>
+              <ChevronDown size={15} strokeWidth={2} className="clinic-select-chevron" />
+            </button>
+            <p className="storefront-hero-sub">
+              {activeClinic.tagline || activeClinic.clinicType}
+            </p>
+          </div>
+        </div>
+
+        <div className="storefront-hero-actions">
+          {activeClinic.lineOaUrl && (
+            <button
+              type="button"
+              className="btn-line-oa-chip"
+              onClick={() => setShowLineSheet(true)}
+            >
+              <MessageCircle size={14} strokeWidth={2} />
+              <span>แชท LINE OA คลินิก</span>
+            </button>
+          )}
+          <div className="storefront-pay-chips">
+            {activeClinic.promptPayEnabled && (
+              <span className="pay-chip-tag">PromptPay QR</span>
+            )}
+            {activeClinic.linePayEnabled && (
+              <span className="pay-chip-tag pay-chip-line">LINE Pay</span>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="catalog-sticky-top">
         <div className="catalog-search-wrap">
           <SearchBar
             value={search}
@@ -127,23 +223,35 @@ export function CatalogView({
       </div>
 
       <div className="catalog-subbar">
-        <span>ราคาขายปลีกอ้างอิง ยังไม่ใช่ราคาส่ง</span>
-        <span className="tnum">{filteredItems.length} รายการ</span>
+        <span>ราคาหน้าร้านคลินิก (ต้นแบบ · อ้างอิง ATGenes)</span>
+        <span className="tnum">
+          {filteredItems.length} / {enabledItems.length} รายการ
+        </span>
       </div>
 
       {filteredItems.length === 0 ? (
         <div className="empty-plain">
-          <p>ไม่พบรายการตรวจที่ค้นหา</p>
-          <button
-            type="button"
-            className="btn-text-action"
-            onClick={() => {
-              setSearch('');
-              setActiveTab('ทั้งหมด');
-            }}
-          >
-            แสดงทั้งหมด
-          </button>
+          <p>
+            {enabledItems.length === 0
+              ? 'คลินิกนี้ยังไม่ได้เปิดขายรายการตรวจ'
+              : 'ไม่พบรายการตรวจที่ค้นหา'}
+          </p>
+          {enabledItems.length === 0 ? (
+            <button type="button" className="btn-solid-primary" onClick={onOpenClinicAdmin}>
+              ไปเปิดรายการตรวจที่หลังบ้านคลินิก
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-text-action"
+              onClick={() => {
+                setSearch('');
+                setActiveTab('ทั้งหมด');
+              }}
+            >
+              แสดงทั้งหมด
+            </button>
+          )}
         </div>
       ) : (
         <div className="catalog-rows" role="list">
@@ -151,6 +259,8 @@ export function CatalogView({
             const qty = cartQuantities[item.code] || 0;
             const showStarterTag =
               activeTab !== RECOMMENDED_TAB && item.cpoStarterGroups.length > 0;
+            const sellingPrice = getClinicSellingPrice(activeClinic, item);
+            const isCustomPrice = hasCustomClinicPrice(activeClinic, item);
 
             return (
               <div key={item.code} className="catalog-row" role="listitem">
@@ -192,11 +302,16 @@ export function CatalogView({
                       className="catalog-row-price"
                       onClick={() => onSelectItem(item)}
                     >
-                      <span className="price-now tnum">{formatBaht(item.price)}</span>
-                      {item.normalPrice && item.normalPrice > item.price && (
-                        <span className="price-old tnum">
-                          {item.normalPrice.toLocaleString('th-TH')}
-                        </span>
+                      <span className="price-now tnum">{formatBaht(sellingPrice)}</span>
+                      {isCustomPrice ? (
+                        <span className="price-clinic-tag">ราคาคลินิก</span>
+                      ) : (
+                        item.normalPrice &&
+                        item.normalPrice > sellingPrice && (
+                          <span className="price-old tnum">
+                            {item.normalPrice.toLocaleString('th-TH')}
+                          </span>
+                        )
                       )}
                     </div>
 
@@ -247,6 +362,130 @@ export function CatalogView({
             );
           })}
         </div>
+      )}
+
+      {/* Safe Prototype LINE OA Preview Sheet (never connects to real LINE) */}
+      {isCenteredModal ? (
+        <CenterPopup
+          visible={showLineSheet}
+          onMaskClick={() => setShowLineSheet(false)}
+          onClose={() => setShowLineSheet(false)}
+          className="line-oa-center-popup"
+          bodyClassName="detail-popup-body detail-popup-centered line-oa-centered"
+        >
+          <div className="line-oa-sheet">
+            <div className="line-oa-sheet-head">
+              <div className="line-oa-sheet-title-row">
+                <MessageCircle size={18} color="#06c755" />
+                <h3>ติดต่อ LINE OA คลินิก (โหมดต้นแบบ)</h3>
+              </div>
+              <button
+                type="button"
+                className="sheet-close"
+                onClick={() => setShowLineSheet(false)}
+                aria-label="ปิด"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="line-oa-sheet-body">
+              <div className="kv-flat-box">
+                <div className="kv-flat-row">
+                  <span>คลินิก</span>
+                  <strong>{activeClinic.name}</strong>
+                </div>
+                <div className="kv-flat-row">
+                  <span>LINE OA ID</span>
+                  <strong>{activeClinic.lineOaHandle || '-'}</strong>
+                </div>
+                <div className="kv-flat-row">
+                  <span>ลิงก์แชท</span>
+                  <span className="line-oa-url-val">{activeClinic.lineOaUrl}</span>
+                </div>
+              </div>
+
+              <div className="pdpa-strip">
+                โหมดต้นแบบในเครื่อง — ปุ่มนี้แสดงตัวอย่างการเชื่อมลิงก์ LINE OA คลินิกเท่านั้น ยังไม่เปิดหรือเชื่อมต่อบัญชี LINE จริง
+              </div>
+
+              <div className="line-oa-sheet-actions">
+                <button type="button" className="btn-outline-full" onClick={handleCopyLineOa}>
+                  {copiedLineUrl ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedLineUrl ? 'คัดลอกลิงก์สมมติแล้ว' : 'คัดลอกลิงก์ LINE OA (สมมติ)'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-solid-primary btn-full"
+                  onClick={() => setShowLineSheet(false)}
+                >
+                  ปิดหน้าต่าง
+                </button>
+              </div>
+            </div>
+          </div>
+        </CenterPopup>
+      ) : (
+        <Popup
+          visible={showLineSheet}
+          onMaskClick={() => setShowLineSheet(false)}
+          onClose={() => setShowLineSheet(false)}
+          position="bottom"
+          bodyClassName="detail-popup-body"
+        >
+          <div className="line-oa-sheet">
+            <div className="sheet-handle-bar">
+              <span className="sheet-handle" />
+            </div>
+            <div className="line-oa-sheet-head">
+              <div className="line-oa-sheet-title-row">
+                <MessageCircle size={18} color="#06c755" />
+                <h3>ติดต่อ LINE OA คลินิก (โหมดต้นแบบ)</h3>
+              </div>
+              <button
+                type="button"
+                className="sheet-close"
+                onClick={() => setShowLineSheet(false)}
+                aria-label="ปิด"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="line-oa-sheet-body">
+              <div className="kv-flat-box">
+                <div className="kv-flat-row">
+                  <span>คลินิก</span>
+                  <strong>{activeClinic.name}</strong>
+                </div>
+                <div className="kv-flat-row">
+                  <span>LINE OA ID</span>
+                  <strong>{activeClinic.lineOaHandle || '-'}</strong>
+                </div>
+                <div className="kv-flat-row">
+                  <span>ลิงก์แชท</span>
+                  <span className="line-oa-url-val">{activeClinic.lineOaUrl}</span>
+                </div>
+              </div>
+
+              <div className="pdpa-strip">
+                โหมดต้นแบบในเครื่อง — ปุ่มนี้แสดงตัวอย่างการเชื่อมลิงก์ LINE OA คลินิกเท่านั้น ยังไม่เปิดหรือเชื่อมต่อบัญชี LINE จริง
+              </div>
+
+              <div className="line-oa-sheet-actions">
+                <button type="button" className="btn-outline-full" onClick={handleCopyLineOa}>
+                  {copiedLineUrl ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedLineUrl ? 'คัดลอกลิงก์สมมติแล้ว' : 'คัดลอกลิงก์ LINE OA (สมมติ)'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-solid-primary btn-full"
+                  onClick={() => setShowLineSheet(false)}
+                >
+                  ปิดหน้าต่าง
+                </button>
+              </div>
+            </div>
+          </div>
+        </Popup>
       )}
     </div>
   );

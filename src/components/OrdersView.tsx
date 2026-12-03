@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Tabs } from 'antd-mobile';
 import { ChevronDown, ChevronUp, ClipboardList, RefreshCw } from 'lucide-react';
 import type { LabOrder } from '../types';
-import { ORDERED_STATUS_FLOW, ORDER_STATUS_META } from '../data/mockClinics';
+import { ORDERED_STATUS_FLOW, ORDER_STATUS_META, PAYMENT_METHOD_LABELS } from '../data/mockClinics';
 import { formatBaht, formatThaiDateTime } from '../lib/format';
 
 interface OrdersViewProps {
@@ -90,7 +90,8 @@ export function OrdersView({ orders, currentClinicId, loading, onRefresh }: Orde
                   <div className="order-row-meta tnum">
                     <span>{formatThaiDateTime(order.createdAt)}</span>
                     <span>
-                      {order.totalKits} ชุด · <strong>{formatBaht(order.referenceTotal)}</strong>
+                      {order.totalKits} ชุด ·{' '}
+                      <strong>{formatBaht(order.clinicTotal ?? order.referenceTotal)}</strong>
                     </span>
                   </div>
 
@@ -144,6 +145,20 @@ export function OrdersView({ orders, currentClinicId, loading, onRefresh }: Orde
                         ))}
                       </ul>
                     </div>
+
+                    {order.paymentMethod && (
+                      <div className="order-detail-block">
+                        <div className="order-detail-label">ช่องทางชำระเงิน</div>
+                        <p className="order-detail-text">
+                          {PAYMENT_METHOD_LABELS[order.paymentMethod]}
+                          {order.slipSimulated ? ' · แนบสลิปจำลองแล้ว' : ''}
+                          {order.clinicTotal !== undefined &&
+                            order.clinicTotal !== order.referenceTotal && (
+                              <> (อ้างอิง ATGG {formatBaht(order.referenceTotal)})</>
+                            )}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="order-detail-block">
                       <div className="order-detail-label">ที่อยู่จัดส่ง</div>

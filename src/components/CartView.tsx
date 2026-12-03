@@ -1,20 +1,31 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  CreditCard,
   Minus,
   Plus,
+  QrCode,
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import type { CartEntry, LabOrder, LiffSession, MockClinicProfile } from '../types';
+import type {
+  CartEntry,
+  ClinicStorefront,
+  LabOrder,
+  LiffSession,
+  PaymentMethodMock,
+} from '../types';
+import { LINE_PAY_MODE_LABELS, PAYMENT_METHOD_LABELS } from '../data/mockClinics';
 import { formatBaht } from '../lib/format';
 import { createOrder } from '../lib/api';
 import { sendOrderSummaryToLine } from '../lib/liffAdapter';
+import { getClinicSellingPrice } from '../lib/pricing';
 import { ProductThumbnail } from './ProductThumbnail';
+import { PromptPayQrMock } from './PromptPayQrMock';
 
 interface CartViewProps {
   cart: CartEntry[];
-  clinic: MockClinicProfile;
+  clinic: ClinicStorefront;
   liffSession: LiffSession;
   onUpdateQty: (code: string, delta: number) => void;
   onRemove: (code: string) => void;
@@ -33,25 +44,45 @@ export function CartView({
   onGoToCatalog,
   onGoToOrders,
 }: CartViewProps) {
-  const [clinicName, setClinicName] = useState(clinic.clinicName);
+  const [clinicName, setClinicName] = useState(clinic.name);
   const [staffName, setStaffName] = useState(clinic.staffName);
   const [contactPhone, setContactPhone] = useState(clinic.contactPhone);
   const [deliveryAddress, setDeliveryAddress] = useState(clinic.deliveryAddress);
   const [note, setNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodMock>(() =>
+    clinic.promptPayEnabled
+      ? 'promptpay_mock'
+      : clinic.linePayEnabled
+        ? 'linepay_mock'
+        : 'b2b_invoice_mock'
+  );
+  const [slipSimulated, setSlipSimulated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedOrder, setSubmittedOrder] = useState<LabOrder | null>(null);
   const [linePreview, setLinePreview] = useState<{ text: string; reason: string } | null>(null);
 
   useEffect(() => {
-    setClinicName(clinic.clinicName);
+    setClinicName(clinic.name);
     setStaffName(clinic.staffName);
     setContactPhone(clinic.contactPhone);
     setDeliveryAddress(clinic.deliveryAddress);
+    setPaymentMethod(
+      clinic.promptPayEnabled
+        ? 'promptpay_mock'
+        : clinic.linePayEnabled
+          ? 'linepay_mock'
+          : 'b2b_invoice_mock'
+    );
+    setSlipSimulated(false);
   }, [clinic]);
 
   const totalKits = cart.reduce((sum, entry) => sum + entry.quantity, 0);
   const referenceTotal = cart.reduce((sum, entry) => sum + entry.item.price * entry.quantity, 0);
+  const clinicTotal = cart.reduce(
+    (sum, entry) => sum + getClinicSellingPrice(clinic, entry.item) * entry.quantity,
+    0
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,6 +93,7 @@ export function CartView({
     try {
       const created = await createOrder({
         clinicId: clinic.clinicId,
+        clinicSlug: clinic.slug,
         clinicName,
         clinicType: clinic.clinicType,
         staffName,
@@ -69,6 +101,8 @@ export function CartView({
         contactPhone,
         deliveryAddress,
         note,
+        paymentMethod,
+        slipSimulated: paymentMethod === 'promptpay_mock' ? slipSimulated : false,
         items: cart.map((entry) => ({ code: entry.item.code, quantity: entry.quantity })),
       });
       setSubmittedOrder(created);
@@ -94,6 +128,11 @@ export function CartView({
   }
 
   if (submittedOrder) {
+    const orderClinicTotal = submittedOrder.clinicTotal ?? submittedOrder.referenceTotal;
+    const orderPayLabel = submittedOrder.paymentMethod
+      ? PAYMENT_METHOD_LABELS[submittedOrder.paymentMethod]
+      : PAYMENT_METHOD_LABELS.b2b_invoice_mock;
+
     return (
       <div className="page-screen">
         <div className="screen-header">
@@ -105,7 +144,7 @@ export function CartView({
           <h2 className="confirm-heading">ส่งคำสั่งซื้อชุดตรวจเรียบร้อย</h2>
           <div className="confirm-code tnum">{submittedOrder.id}</div>
           <p className="confirm-sub">
-            บันทึกคำสั่งซื้อแล้ว เจ้าหน้าที่ ATGG สามารถตรวจและเปลี่ยนสถานะได้ในหน้าหลังบ้าน
+            บันทึกคำสั่งซื้อแล้ว สามารถตรวจสอบได้ทั้งฝั่งหลังบ้านคลินิกและหลังบ้าน ATGG
           </p>
 
           <div className="kv-flat-box">
@@ -118,14 +157,29 @@ export function CartView({
               <strong className="tnum">{submittedOrder.totalKits} ชุด</strong>
             </div>
             <div className="kv-flat-row">
-              <span>ยอดอ้างอิงราคาปลีก</span>
-              <strong className="tnum">{formatBaht(submittedOrder.referenceTotal)}</strong>
+              <span>ยอดหน้าร้านคลินิก</span>
+              <strong className="tnum">{formatBaht(orderClinicTotal)}</strong>
             </div>
             <div className="kv-flat-row">
-              <span>การชำระเงิน</span>
-              <span>ยังไม่เรียกเก็บเงิน (ต้นแบบ)</span>
+              <span>ยอดอ้างอิง ATGG</span>
+              <span className="tnum">{formatBaht(submittedOrder.referenceTotal)}</span>
+            </div>
+            <div className="kv-flat-row">
+              <span>ช่องทางชำระเงิน</span>
+              <span>{orderPayLabel}</span>
             </div>
           </div>
+
+          {submittedOrder.paymentMethod === 'promptpay_mock' && clinic.promptPayEnabled && (
+            <div className="confirm-qr-box">
+              <PromptPayQrMock
+                promptPayId={clinic.promptPayId}
+                accountName={clinic.promptPayAccountName || clinic.name}
+                amount={orderClinicTotal}
+                compact
+              />
+            </div>
+          )}
 
           <button
             type="button"
@@ -161,7 +215,7 @@ export function CartView({
                 onGoToCatalog();
               }}
             >
-              กลับหน้าแค็ตตาล็อก
+              กลับหน้าหน้าร้านคลินิก
             </button>
           </div>
         </div>
@@ -195,55 +249,60 @@ export function CartView({
         </span>
       </div>
 
-      <section className="flat-section">
-        <div className="cart-rows">
-          {cart.map(({ item, quantity }) => (
-            <div key={item.code} className="cart-row">
-              <ProductThumbnail
-                code={item.code}
-                nameTh={item.nameTh}
-                category={item.category}
-                variant="mini"
-              />
-              <div className="cart-row-main">
-                <div className="cart-row-name">{item.nameTh}</div>
-                <div className="cart-row-sub tnum">
-                  {formatBaht(item.price)} × {quantity} ={' '}
-                  <strong>{formatBaht(item.price * quantity)}</strong>
-                </div>
-                <div className="cart-row-controls">
-                  <div className="qty-inline">
+      <div className="cart-layout-grid">
+        <div className="cart-col-left">
+          <section className="flat-section cart-card-desktop">
+            <div className="cart-rows">
+          {cart.map(({ item, quantity }) => {
+            const unitSelling = getClinicSellingPrice(clinic, item);
+            return (
+              <div key={item.code} className="cart-row">
+                <ProductThumbnail
+                  code={item.code}
+                  nameTh={item.nameTh}
+                  category={item.category}
+                  variant="mini"
+                />
+                <div className="cart-row-main">
+                  <div className="cart-row-name">{item.nameTh}</div>
+                  <div className="cart-row-sub tnum">
+                    {formatBaht(unitSelling)} × {quantity} ={' '}
+                    <strong>{formatBaht(unitSelling * quantity)}</strong>
+                  </div>
+                  <div className="cart-row-controls">
+                    <div className="qty-inline">
+                      <button
+                        type="button"
+                        className="qty-inline-btn"
+                        onClick={() => onUpdateQty(item.code, -1)}
+                        aria-label={`ลดจำนวน ${item.nameTh}`}
+                      >
+                        <Minus size={13} strokeWidth={2} />
+                      </button>
+                      <span className="qty-inline-val tnum">{quantity}</span>
+                      <button
+                        type="button"
+                        className="qty-inline-btn qty-inline-plus"
+                        onClick={() => onUpdateQty(item.code, 1)}
+                        aria-label={`เพิ่มจำนวน ${item.nameTh}`}
+                      >
+                        <Plus size={13} strokeWidth={2} />
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      className="qty-inline-btn"
-                      onClick={() => onUpdateQty(item.code, -1)}
-                      aria-label={`ลดจำนวน ${item.nameTh}`}
+                      className="btn-remove-ghost"
+                      onClick={() => onRemove(item.code)}
+                      aria-label={`ลบ ${item.nameTh}`}
                     >
-                      <Minus size={13} strokeWidth={2} />
-                    </button>
-                    <span className="qty-inline-val tnum">{quantity}</span>
-                    <button
-                      type="button"
-                      className="qty-inline-btn qty-inline-plus"
-                      onClick={() => onUpdateQty(item.code, 1)}
-                      aria-label={`เพิ่มจำนวน ${item.nameTh}`}
-                    >
-                      <Plus size={13} strokeWidth={2} />
+                      <Trash2 size={15} strokeWidth={1.75} />
+                      ลบ
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-remove-ghost"
-                    onClick={() => onRemove(item.code)}
-                    aria-label={`ลบ ${item.nameTh}`}
-                  >
-                    <Trash2 size={15} strokeWidth={1.75} />
-                    ลบ
-                  </button>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="cart-summary-flat">
@@ -252,19 +311,120 @@ export function CartView({
             <strong className="tnum">{totalKits} ชุด</strong>
           </div>
           <div className="kv-flat-row kv-total">
-            <span>ยอดรวมอ้างอิง (ราคาปลีก)</span>
-            <strong className="tnum">{formatBaht(referenceTotal)}</strong>
+            <span>ยอดรวมหน้าร้านคลินิก</span>
+            <strong className="tnum">{formatBaht(clinicTotal)}</strong>
           </div>
+          {clinicTotal !== referenceTotal && (
+            <div className="kv-flat-row cart-ref-row">
+              <span>ยอดอ้างอิงราคาปลีก ATGG</span>
+              <span className="tnum">{formatBaht(referenceTotal)}</span>
+            </div>
+          )}
           <p className="cart-disclaimer">
             ราคาขายปลีกอ้างอิงจาก ATGenes (28 พ.ย. 2569) ยังไม่ใช่ราคาส่งสำหรับคลินิก
-            และยังไม่มีการชำระเงินจริงในต้นแบบนี้
+            และไม่มีการตัดเงินจริงในต้นแบบนี้
           </p>
         </div>
       </section>
+        </div>
 
-      <div className="section-gap" />
+        <div className="cart-col-right">
+          <div className="section-gap cart-mobile-gap" />
 
-      <section className="flat-section form-section">
+          {/* Payment Channel Mock Section */}
+          <section className="flat-section form-section cart-card-desktop">
+        <div className="section-label-row">
+          <h2 className="section-heading">ช่องทางชำระเงินหน้าร้าน</h2>
+          <span className="section-hint">ตัวอย่างสมมติ</span>
+        </div>
+
+        <div className="pay-method-list" role="radiogroup" aria-label="เลือกช่องทางชำระเงินสมมติ">
+          {clinic.promptPayEnabled && (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={paymentMethod === 'promptpay_mock'}
+              className={`pay-method-option ${paymentMethod === 'promptpay_mock' ? 'selected' : ''}`}
+              onClick={() => setPaymentMethod('promptpay_mock')}
+            >
+              <QrCode size={18} className="pay-method-icon" />
+              <div className="pay-method-text">
+                <strong>PromptPay QR เข้าคลินิก (ต้นแบบ)</strong>
+                <span>PromptPay ID: {clinic.promptPayId || 'ยังไม่ได้กรอก'}</span>
+              </div>
+            </button>
+          )}
+
+          {clinic.linePayEnabled && (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={paymentMethod === 'linepay_mock'}
+              className={`pay-method-option ${paymentMethod === 'linepay_mock' ? 'selected' : ''}`}
+              onClick={() => setPaymentMethod('linepay_mock')}
+            >
+              <CreditCard size={18} className="pay-method-icon pay-icon-line" />
+              <div className="pay-method-text">
+                <strong>LINE Pay (Thailand) — ต้นแบบ</strong>
+                <span>{LINE_PAY_MODE_LABELS[clinic.linePayMode]}</span>
+              </div>
+            </button>
+          )}
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={paymentMethod === 'b2b_invoice_mock'}
+            className={`pay-method-option ${paymentMethod === 'b2b_invoice_mock' ? 'selected' : ''}`}
+            onClick={() => setPaymentMethod('b2b_invoice_mock')}
+          >
+            <ShoppingBag size={18} className="pay-method-icon" />
+            <div className="pay-method-text">
+              <strong>ส่งคำสั่งซื้อชุดตรวจตรง ATGG (ยังไม่ชำระเงิน)</strong>
+              <span>สำหรับการสั่งซื้อ B2B ระหว่างคลินิกและ ATGG</span>
+            </div>
+          </button>
+        </div>
+
+        {paymentMethod === 'promptpay_mock' && clinic.promptPayEnabled && (
+          <div className="checkout-pay-detail">
+            <PromptPayQrMock
+              promptPayId={clinic.promptPayId}
+              accountName={clinic.promptPayAccountName || clinic.name}
+              amount={clinicTotal}
+            />
+            <label className="mock-slip-check">
+              <input
+                type="checkbox"
+                checked={slipSimulated}
+                onChange={(e) => setSlipSimulated(e.target.checked)}
+              />
+              <span>จำลองว่าแนบสลิปโอนเงินแล้ว (ไม่เก็บไฟล์สลิปจริงในต้นแบบ)</span>
+            </label>
+          </div>
+        )}
+
+        {paymentMethod === 'linepay_mock' && clinic.linePayEnabled && (
+          <div className="linepay-mock-box">
+            <div className="linepay-mock-head">
+              <span className="linepay-brand-pill">LINE Pay</span>
+              <span className="mock-badge">ต้นแบบ · ยังไม่เชื่อมต่อจริง</span>
+            </div>
+            <p className="linepay-mock-desc">
+              <strong>{clinic.linePayMerchantLabel || 'LINE Pay (Thailand) Sandbox'}</strong>
+              <br />
+              รูปแบบที่วางแผนไว้: {LINE_PAY_MODE_LABELS[clinic.linePayMode]}
+            </p>
+            <div className="linepay-mock-total tnum">
+              ยอดจำลองที่แสดง: <strong>{formatBaht(clinicTotal)}</strong> (ไม่มีการตัดเงินจริง)
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="section-gap cart-mobile-gap" />
+
+      <section className="flat-section form-section cart-card-desktop">
         <div className="section-label-row">
           <h2 className="section-heading">ข้อมูลจัดส่งของคลินิก</h2>
           <span className="section-hint">ข้อมูลสมมติ</span>
@@ -338,6 +498,8 @@ export function CartView({
           </button>
         </div>
       </section>
+        </div>
+      </div>
     </form>
   );
 }
