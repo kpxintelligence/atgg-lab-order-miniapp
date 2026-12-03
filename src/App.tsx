@@ -10,6 +10,7 @@ import { MOCK_CLINICS } from './data/mockClinics';
 import { initLiffSession } from './lib/liffAdapter';
 import { fetchOrders } from './lib/api';
 import { formatBaht } from './lib/format';
+import { isPriceHeld } from './lib/priceHold';
 import type {
   CartEntry,
   CatalogDataset,
@@ -105,6 +106,9 @@ export function App() {
   );
 
   function handleUpdateCart(item: CatalogItem, delta: number) {
+    if (delta > 0 && isPriceHeld(item.code)) {
+      return;
+    }
     setCart((prev) => {
       const idx = prev.findIndex((e) => e.item.code === item.code);
       if (idx === -1) {

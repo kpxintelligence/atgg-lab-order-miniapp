@@ -375,6 +375,18 @@ button,
   line-height: 1.5;
 }
 
+.row-tag-hold {
+  flex-shrink: 0;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  padding: 0 6px;
+  border-radius: 3px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
 .catalog-row-bottom {
   margin-top: 4px;
   display: flex;
@@ -427,6 +439,22 @@ button,
 
 .btn-plus-sm:active {
   background: var(--accent-tint);
+}
+
+.btn-plus-sm.btn-plus-disabled,
+.btn-plus-sm:disabled {
+  border-color: #d1d5db;
+  background: #f3f4f6;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.btn-solid-primary.btn-hold-disabled,
+.btn-solid-primary:disabled {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+  color: #6b7280;
+  cursor: not-allowed;
 }
 
 .qty-inline {

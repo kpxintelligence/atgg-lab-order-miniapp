@@ -3,6 +3,7 @@ import { List, Popup, Stepper } from 'antd-mobile';
 import { X } from 'lucide-react';
 import type { CatalogItem } from '../types';
 import { formatBaht } from '../lib/format';
+import { isPriceHeld, PRICE_HOLD_BADGE, PRICE_HOLD_NOTICE } from '../lib/priceHold';
 import { ProductThumbnail } from './ProductThumbnail';
 
 interface ItemDetailModalProps {
@@ -14,6 +15,7 @@ interface ItemDetailModalProps {
 
 export function ItemDetailModal({ item, currentCartQty, onClose, onAdd }: ItemDetailModalProps) {
   const [qty, setQty] = useState(1);
+  const held = item ? isPriceHeld(item.code) : false;
 
   useEffect(() => {
     setQty(1);
@@ -68,9 +70,12 @@ export function ItemDetailModal({ item, currentCartQty, onClose, onAdd }: ItemDe
                 {item.normalPrice && item.normalPrice > item.price && (
                   <span className="price-old tnum">{formatBaht(item.normalPrice)}</span>
                 )}
+                {held && <span className="row-tag-hold">{PRICE_HOLD_BADGE}</span>}
               </div>
               <div className="sheet-price-note">
-                ราคาขายปลีกอ้างอิง ({item.priceSource}) ยังไม่ใช่ราคาส่งสำหรับคลินิก
+                {held
+                  ? PRICE_HOLD_NOTICE
+                  : `ราคาขายปลีกอ้างอิง (${item.priceSource}) ยังไม่ใช่ราคาส่งสำหรับคลินิก`}
               </div>
             </div>
 
@@ -127,38 +132,52 @@ export function ItemDetailModal({ item, currentCartQty, onClose, onAdd }: ItemDe
           </div>
 
           <div className="sheet-footer-wrap">
-            {currentCartQty > 0 && (
-              <div className="sheet-cart-note tnum">
-                มีรายการนี้ในตะกร้าแล้ว {currentCartQty} ชุด
+            {held ? (
+              <div className="sheet-footer">
+                <button
+                  type="button"
+                  className="btn-solid-primary btn-hold-disabled flex-1"
+                  disabled
+                >
+                  {PRICE_HOLD_BADGE} · ยังไม่เปิดให้สั่งซื้อ
+                </button>
               </div>
+            ) : (
+              <>
+                {currentCartQty > 0 && (
+                  <div className="sheet-cart-note tnum">
+                    มีรายการนี้ในตะกร้าแล้ว {currentCartQty} ชุด
+                  </div>
+                )}
+                <div className="sheet-footer">
+                  <Stepper
+                    min={1}
+                    max={200}
+                    value={qty}
+                    onChange={(val) => setQty(val)}
+                    style={{
+                      '--border': '1px solid #dfe2e6',
+                      '--border-radius': '8px',
+                      '--height': '42px',
+                      '--input-width': '38px',
+                      '--button-width': '34px',
+                      '--button-background-color': '#ffffff',
+                      '--input-background-color': '#ffffff',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-solid-primary flex-1 tnum"
+                    onClick={() => {
+                      onAdd(item, qty);
+                      onClose();
+                    }}
+                  >
+                    เพิ่มลงตะกร้า · {formatBaht(item.price * qty)}
+                  </button>
+                </div>
+              </>
             )}
-            <div className="sheet-footer">
-              <Stepper
-                min={1}
-                max={200}
-                value={qty}
-                onChange={(val) => setQty(val)}
-                style={{
-                  '--border': '1px solid #dfe2e6',
-                  '--border-radius': '8px',
-                  '--height': '42px',
-                  '--input-width': '38px',
-                  '--button-width': '34px',
-                  '--button-background-color': '#ffffff',
-                  '--input-background-color': '#ffffff',
-                }}
-              />
-              <button
-                type="button"
-                className="btn-solid-primary flex-1 tnum"
-                onClick={() => {
-                  onAdd(item, qty);
-                  onClose();
-                }}
-              >
-                เพิ่มลงตะกร้า · {formatBaht(item.price * qty)}
-              </button>
-            </div>
           </div>
         </div>
       )}

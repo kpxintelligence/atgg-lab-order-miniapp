@@ -21,6 +21,10 @@ async function run() {
   assert.equal(h09.price, 7500, 'ATG-H09 price must match Excel (7500)');
   const k04 = catalog.items.find((i) => i.code === 'ATG-K04');
   assert.equal(k04.price, 3999, 'ATG-K04 LINE Shop price must match Excel (3999)');
+  const g05 = catalog.items.find((i) => i.code === 'ATG-G05');
+  assert.equal(g05.price, 14900, 'ATG-G05 catalog price must remain unchanged (14900)');
+  const g06 = catalog.items.find((i) => i.code === 'ATG-G06');
+  assert.equal(g06.price, 20000, 'ATG-G06 catalog price must remain unchanged (20000)');
 
   // 3. Reset to clean seed
   const reset = await fetch(`${BASE}/api/reset`, { method: 'POST' }).then((r) => r.json());
@@ -39,6 +43,55 @@ async function run() {
     }),
   });
   assert.equal(badRes.status, 400, 'should block 13-digit ID in note');
+
+  // 4b. Reject price-held items (ATG-G05 & ATG-G06) from priceHoldConfig.json
+  const holdConfig = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '../src/data/priceHoldConfig.json'), 'utf-8')
+  );
+  assert.deepEqual(
+    holdConfig.heldCodes,
+    ['ATG-G05', 'ATG-G06'],
+    'priceHoldConfig.json must list ATG-G05 and ATG-G06'
+  );
+  assert.equal(holdConfig.badgeLabel, 'รอยืนยันราคา');
+
+  for (const heldCode of ['ATG-G05', 'ATG-G06']) {
+    const holdRes = await fetch(`${BASE}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clinicId: 'CLN-DEMO-01',
+        clinicName: 'คลินิกทดสอบ (สมมติ)',
+        deliveryAddress: '123 ถนนทดสอบ',
+        note: `ทดสอบสั่ง ${heldCode}`,
+        items: [{ code: heldCode, quantity: 1 }],
+      }),
+    });
+    assert.equal(holdRes.status, 400, `should reject price-held item ${heldCode}`);
+    const holdBody = await holdRes.json();
+    assert.equal(holdBody.code, 'PRICE_HOLD', `expected PRICE_HOLD error code for ${heldCode}`);
+    assert.equal(holdBody.heldCode, heldCode);
+    assert.ok(
+      String(holdBody.error || '').includes('รอยืนยันราคา'),
+      `error message for ${heldCode} should mention รอยืนยันราคา`
+    );
+  }
+
+  // Mixed cart containing normal item + held item must also be rejected
+  const mixedHoldRes = await fetch(`${BASE}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clinicId: 'CLN-DEMO-01',
+      clinicName: 'คลินิกทดสอบ (สมมติ)',
+      deliveryAddress: '123 ถนนทดสอบ',
+      items: [
+        { code: 'ATG-H01', quantity: 1 },
+        { code: 'ATG-G05', quantity: 1 },
+      ],
+    }),
+  });
+  assert.equal(mixedHoldRes.status, 400, 'should reject mixed order containing held item ATG-G05');
 
   // 5. Create order
   const createRes = await fetch(`${BASE}/api/orders`, {
@@ -100,7 +153,7 @@ async function run() {
   // 8. Reset back to clean 3 seed orders after test
   await fetch(`${BASE}/api/reset`, { method: 'POST' });
 
-  console.log('ALL API TESTS PASSED (8/8, including 37/37 product images)');
+  console.log('ALL API TESTS PASSED (9/9, including price-hold ATG-G05/ATG-G06 & 37/37 product images)');
 }
 
 run().catch((err) => {
