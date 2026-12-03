@@ -483,13 +483,253 @@ async function run() {
   assert.ok(logsRes.logs.length >= 4, 'expected webhook + manual + auto dispatch logs');
   assert.equal(logsRes.envStatus.liveSendEnabled, false);
 
-  // 15. Reset back to clean seed orders, clinics & logs after test
+  // 15. Embedded Lab Advisor API tests (rules-only, red flags, consult-only no price/buy, referral confirm lock, no disk write)
+  await fetch(`${BASE}/api/advisor/referrals/reset`, { method: 'POST' });
+
+  const advisorStatus = await fetch(`${BASE}/api/advisor/status`).then((r) => r.json());
+  assert.equal(advisorStatus.advisorEnabled, true);
+  assert.equal(advisorStatus.engineMode, 'rules-only');
+  assert.equal(advisorStatus.medicalReviewStatus, 'รอแพทย์ตรวจ');
+  assert.deepEqual(advisorStatus.heldCodes, ['ATG-G05', 'ATG-G06']);
+
+  // 15a. Consent + 18+ gate enforced
+  const noConsentRes = await fetch(`${BASE}/api/advisor/evaluate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clinicSlug: 'lumpini-wellness',
+      intake: { consented: false, age18Confirmed: false, goals: ['general_checkup'] },
+    }),
+  });
+  assert.equal(noConsentRes.status, 400, 'advisor must require consent + 18+');
+
+  // 15b. Red Flags (medical emergency 1669, self-harm 1323, pregnancy emergency)
+  const rfMed = await fetch(`${BASE}/api/advisor/evaluate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clinicSlug: 'lumpini-wellness',
+      intake: {
+        consented: true,
+        age18Confirmed: true,
+        sex: 'male',
+        ageGroup: '50-59',
+        goals: ['general_checkup'],
+        redFlagsSelected: ['chest_pain'],
+      },
+    }),
+  }).then((r) => r.json());
+  assert.equal(rfMed.step, 'red_flag_stop');
+  assert.deepEqual(rfMed.recommendations, []);
+  assert.ok(
+    rfMed.redFlagAlert.messages.includes(
+      'อาการที่แจ้งอาจเป็นเหตุฉุกเฉิน โปรดหยุดใช้แชตนี้ แล้วโทร 1669 หรือไปห้องฉุกเฉินใกล้ที่สุดทันที อย่ารอผลตรวจ'
+    ),
+    'medical red flag must return exact verbatim 1669 message'
+  );
+
+  const rfSelfHarm = await fetch(`${BASE}/api/advisor/evaluate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clinicSlug: 'lumpini-wellness',
+      intake: {
+        consented: true,
+        age18Confirmed: true,
+        sex: 'female',
+        ageGroup: '30-39',
+        goals: ['general_checkup'],
+        redFlagsSelected: ['self_harm'],
+      },
+    }),
+  }).then((r) => r.json());
+  assert.equal(rfSelfHarm.step, 'red_flag_stop');
+  assert.deepEqual(rfSelfHarm.recommendations, []);
+  assert.ok(
+    rfSelfHarm.redFlagAlert.messages.includes(
+      'คุณไม่จำเป็นต้องเผชิญเรื่องนี้คนเดียว หากอาจเกิดอันตรายตอนนี้ โทร 1669 และอยู่กับคนที่ไว้ใจ หรือโทรสายด่วนสุขภาพจิต 1323'
+    ),
+    'self-harm red flag must return exact verbatim 1323 message'
+  );
+
+  // 15c. Consult-only items (genetic G05/G04 & tumor markers T01-T05) -> NO price, NO direct order, NEVER ประหยัด
+  const consultEval = await fetch(`${BASE}/api/advisor/evaluate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clinicSlug: 'lumpini-wellness',
+      intake: {
+        consented: true,
+        age18Confirmed: true,
+        sex: 'female',
+        ageGroup: '30-39',
+        goals: ['cancer_family'],
+        symptoms: ['none'],
+        familyHistory: ['breast_ovarian_cancer'],
+        pregnancy: 'no',
+        budgetBaht: 5000,
+        preference: 'economy',
+      },
+    }),
+  }).then((r) => r.json());
+  assert.equal(consultEval.step, 'result');
+  assert.ok(consultEval.recommendations.length > 0);
+  for (const rec of consultEval.recommendations) {
+    assert.equal(rec.requiresDoctorConsultOnly, true, `${rec.code} must be consult-only`);
+    assert.equal(rec.displayPrice, null, `consult-only ${rec.code} must NOT show price`);
+    assert.equal(rec.canDirectOrder, false, `consult-only ${rec.code} must NOT allow direct order`);
+    assert.equal(rec.eligibleForClinicOrder, false, `consult-only ${rec.code} must NOT be eligible for direct order`);
+    assert.notEqual(rec.tierLabel, 'ประหยัด', `tumor marker/genetic ${rec.code} must never be labeled ประหยัด`);
+  }
+  const g05Rec = consultEval.recommendations.find((r) => r.code === 'ATG-G05');
+  assert.ok(g05Rec, 'expected ATG-G05 in cancer_family evaluation');
+  assert.equal(g05Rec.priceHold, true);
+  assert.equal(g05Rec.tierLabel, 'รอยืนยันราคา');
+  assert.equal(g05Rec.overBudgetBy, 0);
+
+  // 15d. Referral flow: must wait for clinic confirmation before creating order, and still blocks G05/G06 & consult-only
+  const generalEval = await fetch(`${BASE}/api/advisor/evaluate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clinicSlug: 'lumpini-wellness',
+      intake: {
+        consented: true,
+        age18Confirmed: true,
+        sex: 'female',
+        ageGroup: '30-39',
+        goals: ['general_checkup'],
+        symptoms: ['none'],
+        familyHistory: ['none'],
+        pregnancy: 'no',
+        budgetBaht: 5000,
+        preference: 'balanced',
+      },
+    }),
+  }).then((r) => r.json());
+  assert.equal(generalEval.step, 'result');
+  assert.ok(
+    !generalEval.recommendations.some((r) => r.category === 'สารบ่งชี้มะเร็ง'),
+    'general checkup must never recommend tumor markers'
+  );
+  assert.ok(
+    generalEval.recommendations.every((r) => r.canDirectOrder === false),
+    'advisor result must never allow direct ordering'
+  );
+
+  const createRefRes = await fetch(`${BASE}/api/advisor/referrals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clinicSlug: 'lumpini-wellness',
+      recommendations: generalEval.recommendations,
+      budgetNote: generalEval.budgetNote,
+      doctorSummary: generalEval.doctorSummary,
+    }),
+  });
+  assert.equal(createRefRes.status, 201, 'creating advisor referral draft failed');
+  const { referral } = await createRefRes.json();
+  assert.equal(referral.status, 'pending_clinic_review');
+
+  // Cannot create order BEFORE clinic confirms!
+  const unconfirmedOrderRes = await fetch(
+    `${BASE}/api/advisor/referrals/${encodeURIComponent(referral.id)}/create-order`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ staffName: 'ทดสอบยังไม่ยืนยัน' }),
+    }
+  );
+  assert.equal(unconfirmedOrderRes.status, 400, 'unconfirmed referral must NOT create order');
+  const unconfirmedBody = await unconfirmedOrderRes.json();
+  assert.equal(unconfirmedBody.code, 'REFERRAL_NOT_CONFIRMED');
+
+  // Clinic confirms referral -> now eligible order creation succeeds
+  const confirmRefRes = await fetch(
+    `${BASE}/api/advisor/referrals/${encodeURIComponent(referral.id)}/confirm`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reviewedBy: 'แพทย์/เจ้าหน้าที่คลินิก (สมมติ)',
+        reviewNote: 'ตรวจสอบและยืนยันใบแนะนำแล้ว',
+      }),
+    }
+  );
+  assert.equal(confirmRefRes.status, 200);
+  const { referral: confirmedRef } = await confirmRefRes.json();
+  assert.equal(confirmedRef.status, 'confirmed');
+
+  // Even after confirm, forcing G05 or T03 into create-order MUST be rejected
+  const forceG05Res = await fetch(
+    `${BASE}/api/advisor/referrals/${encodeURIComponent(referral.id)}/create-order`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes: ['ATG-G05'] }),
+    }
+  );
+  assert.equal(forceG05Res.status, 400);
+  assert.equal((await forceG05Res.json()).code, 'PRICE_HOLD');
+
+  const forceT03Res = await fetch(
+    `${BASE}/api/advisor/referrals/${encodeURIComponent(referral.id)}/create-order`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes: ['ATG-T03'] }),
+    }
+  );
+  assert.equal(forceT03Res.status, 400);
+  assert.equal((await forceT03Res.json()).code, 'CONSULT_ONLY');
+
+  // Valid eligible codes create order cleanly
+  const convertRes = await fetch(
+    `${BASE}/api/advisor/referrals/${encodeURIComponent(referral.id)}/create-order`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ staffName: 'แพทย์/เจ้าหน้าที่คลินิก (สมมติ)' }),
+    }
+  );
+  assert.equal(convertRes.status, 201, 'confirmed eligible referral should create order');
+  const convertedData = await convertRes.json();
+  assert.equal(convertedData.referral.status, 'converted_to_order');
+  assert.ok(convertedData.order.id.startsWith('ATGG-'));
+
+  // 15e. Verify zero advisor/health files written to data/ on disk
+  const dataDirFiles = fs.readdirSync(path.resolve(__dirname, '../data'));
+  assert.ok(
+    !dataDirFiles.some((f) => /advisor|referral|health/i.test(f)),
+    `no advisor/health file may be written to disk, found: ${dataDirFiles.join(', ')}`
+  );
+
+  // 15f. Verify strikethrough normalPrice is hidden on price-hold items in CatalogView & ItemDetailModal
+  const catalogViewSrc = fs.readFileSync(
+    path.resolve(__dirname, '../src/components/CatalogView.tsx'),
+    'utf-8'
+  );
+  assert.ok(
+    catalogViewSrc.includes('!held &&\n                        item.normalPrice'),
+    'CatalogView must hide normalPrice strikethrough when item is price-held'
+  );
+  const detailViewSrc = fs.readFileSync(
+    path.resolve(__dirname, '../src/components/ItemDetailModal.tsx'),
+    'utf-8'
+  );
+  assert.ok(
+    detailViewSrc.includes('!held &&\n                  item.normalPrice'),
+    'ItemDetailModal must hide normalPrice strikethrough when item is price-held'
+  );
+
+  // 16. Reset back to clean seed orders, clinics, logs & referrals after test
   await fetch(`${BASE}/api/reset`, { method: 'POST' });
   await fetch(`${BASE}/api/clinics/reset`, { method: 'POST' });
   await fetch(`${BASE}/api/line/logs/reset`, { method: 'POST' });
+  await fetch(`${BASE}/api/advisor/referrals/reset`, { method: 'POST' });
 
   console.log(
-    'ALL API TESTS PASSED (16/16, including price-hold ATG-G05/ATG-G06, 37/37 product images, storefront APIs & LINE OA HMAC/Flex/Mock Dispatch)'
+    'ALL API TESTS PASSED (22/22, including embedded Advisor red flags/consult-only/referral-confirm/no-disk-write, price-hold G05/G06 & no strikethrough, 37/37 images, storefront APIs & LINE OA)'
   );
 }
 

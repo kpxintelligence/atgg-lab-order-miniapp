@@ -4,6 +4,7 @@ import {
   ClipboardList,
   FlaskConical,
   ShoppingCart,
+  Stethoscope,
 } from 'lucide-react';
 import rawCatalog from './data/catalog.json';
 import { FALLBACK_CLINIC_STOREFRONTS } from './data/mockClinics';
@@ -24,16 +25,17 @@ import type {
   LabOrder,
   LiffSession,
 } from './types';
+import { AdvisorView } from './components/AdvisorView';
 import { CatalogView } from './components/CatalogView';
 import { ItemDetailModal } from './components/ItemDetailModal';
 import { CartView } from './components/CartView';
 import { OrdersView } from './components/OrdersView';
 import { ClinicProfileView } from './components/ClinicProfileView';
-import { ClinicAdminView } from './components/ClinicAdminView';
+import { ClinicAdminView, type ClinicAdminTab } from './components/ClinicAdminView';
 import { AdminView, type AdminSubTab } from './components/AdminView';
 
 type Mode = 'clinic' | 'clinic-admin' | 'dashboard' | 'admin';
-type ClinicTab = 'catalog' | 'cart' | 'orders' | 'profile';
+type ClinicTab = 'catalog' | 'advisor' | 'cart' | 'orders' | 'profile';
 
 const catalogDataset = rawCatalog as CatalogDataset;
 
@@ -67,6 +69,7 @@ function syncClinicSlugInUrl(slug: string) {
 export function App() {
   const [mode, setMode] = useState<Mode>(readInitialMode);
   const [tab, setTab] = useState<ClinicTab>('catalog');
+  const [clinicAdminTab, setClinicAdminTab] = useState<ClinicAdminTab>('brand');
   const [clinics, setClinics] = useState<ClinicStorefront[]>(FALLBACK_CLINIC_STOREFRONTS);
   const [activeClinicSlug, setActiveClinicSlug] = useState<string>(() => {
     const fromUrl = readClinicSlugFromUrl();
@@ -243,6 +246,21 @@ export function App() {
     setCart([]);
   }
 
+  function handleLoadReferralToCart(codes: string[]) {
+    const byCode = new Map(catalogDataset.items.map((it) => [it.code, it]));
+    const nextCart: CartEntry[] = [];
+    for (const code of codes) {
+      if (isPriceHeld(code)) continue;
+      const found = byCode.get(code);
+      if (found) nextCart.push({ item: found, quantity: 1 });
+    }
+    if (nextCart.length > 0) {
+      setCart(nextCart);
+      setTab('cart');
+      switchMode('clinic');
+    }
+  }
+
   function switchMode(next: Mode) {
     setMode(next);
     const nextHash =
@@ -365,6 +383,16 @@ export function App() {
 
                 <button
                   type="button"
+                  className={`desktop-nav-btn ${tab === 'advisor' ? 'active' : ''}`}
+                  onClick={() => setTab('advisor')}
+                  data-testid="desktop-tab-advisor"
+                >
+                  <Stethoscope size={16} strokeWidth={1.85} />
+                  <span>ช่วยเลือกชุดตรวจ</span>
+                </button>
+
+                <button
+                  type="button"
                   className={`desktop-nav-btn ${tab === 'cart' ? 'active' : ''}`}
                   onClick={() => setTab('cart')}
                 >
@@ -423,9 +451,12 @@ export function App() {
                 activeClinic={activeClinic}
                 dataset={catalogDataset}
                 orders={orders}
+                initialSectionTab={clinicAdminTab}
                 onSelectClinic={handleSelectClinic}
                 onClinicUpdated={handleClinicUpdated}
                 onClinicsReplaced={handleClinicsReplaced}
+                onOrderCreatedFromReferral={(order) => setOrders((prev) => [order, ...prev])}
+                onLoadReferralToCart={handleLoadReferralToCart}
                 onPreviewStorefront={() => {
                   setTab('catalog');
                   switchMode('clinic');
@@ -444,7 +475,23 @@ export function App() {
                   onAddToCart={handleUpdateCart}
                   onSelectItem={setSelectedItem}
                   onOpenClinicProfile={() => setTab('profile')}
-                  onOpenClinicAdmin={() => switchMode('clinic-admin')}
+                  onOpenClinicAdmin={() => {
+                    setClinicAdminTab('brand');
+                    switchMode('clinic-admin');
+                  }}
+                />
+              )}
+
+              {tab === 'advisor' && (
+                <AdvisorView
+                  dataset={catalogDataset}
+                  activeClinic={activeClinic}
+                  onGoToCatalog={() => setTab('catalog')}
+                  onOpenClinicAdminReferrals={() => {
+                    setClinicAdminTab('referrals');
+                    switchMode('clinic-admin');
+                  }}
+                  onReferralCreated={() => {}}
                 />
               )}
 
@@ -512,6 +559,16 @@ export function App() {
             >
               <FlaskConical size={20} strokeWidth={1.75} />
               <span>รายการตรวจ</span>
+            </button>
+
+            <button
+              type="button"
+              className={`tabbar-btn ${tab === 'advisor' ? 'active' : ''}`}
+              onClick={() => setTab('advisor')}
+              data-testid="tabbar-advisor"
+            >
+              <Stethoscope size={20} strokeWidth={1.75} />
+              <span>ช่วยเลือก</span>
             </button>
 
             <button

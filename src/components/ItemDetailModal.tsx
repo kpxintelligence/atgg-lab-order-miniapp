@@ -79,6 +79,7 @@ export function ItemDetailModal({
                 ) : isCustomPrice ? (
                   <span className="price-clinic-tag">ราคาขายคลินิก</span>
                 ) : (
+                  !held &&
                   item.normalPrice &&
                   item.normalPrice > sellingPrice && (
                     <span className="price-old tnum">{formatBaht(item.normalPrice)}</span>

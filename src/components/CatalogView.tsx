@@ -314,6 +314,7 @@ export function CatalogView({
                       {isCustomPrice ? (
                         <span className="price-clinic-tag">ราคาคลินิก</span>
                       ) : (
+                        !held &&
                         item.normalPrice &&
                         item.normalPrice > sellingPrice && (
                           <span className="price-old tnum">

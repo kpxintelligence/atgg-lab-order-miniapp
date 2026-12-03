@@ -1,0 +1,419 @@
+{
+  "version": "1.1.0-gc-compliant",
+  "medicalReviewStatus": "รอแพทย์ตรวจ",
+  "reviewedBy": null,
+  "reviewedAt": null,
+  "preStartDisclaimer": "บริการนี้ให้ข้อมูลเบื้องต้นเกี่ยวกับรายการตรวจ ไม่ใช่การวินิจฉัยหรือคำแนะนำการรักษา และไม่แทนการพบแพทย์ อย่าเริ่ม หยุด หรือเปลี่ยนยาเอง หากตั้งครรภ์ มีโรคประจำตัว หรือสนใจตรวจยีน โปรดปรึกษาแพทย์ก่อนสั่งตรวจ",
+  "emergencyMessages": {
+    "medical": "อาการที่แจ้งอาจเป็นเหตุฉุกเฉิน โปรดหยุดใช้แชตนี้ แล้วโทร 1669 หรือไปห้องฉุกเฉินใกล้ที่สุดทันที อย่ารอผลตรวจ",
+    "selfHarm": "คุณไม่จำเป็นต้องเผชิญเรื่องนี้คนเดียว หากอาจเกิดอันตรายตอนนี้ โทร 1669 และอยู่กับคนที่ไว้ใจ หรือโทรสายด่วนสุขภาพจิต 1323"
+  },
+  "consultOnlyCodes": [
+    "ATG-G01",
+    "ATG-G04",
+    "ATG-G05",
+    "ATG-G06",
+    "ATG-T01",
+    "ATG-T02",
+    "ATG-T03",
+    "ATG-T04",
+    "ATG-T05"
+  ],
+  "consultOnlyCategories": ["ยีนและพันธุกรรม", "สารบ่งชี้มะเร็ง"],
+  "goals": [
+    { "id": "general_checkup", "label": "ตรวจสุขภาพทั่วไป" },
+    { "id": "hormone_fatigue", "label": "ฮอร์โมน / อ่อนเพลีย / นอนไม่หลับ" },
+    { "id": "fertility_plan", "label": "วางแผนมีบุตร / สุขภาพสตรี" },
+    { "id": "cancer_family", "label": "คัดกรองมะเร็ง / ประวัติมะเร็งในครอบครัว" },
+    { "id": "allergy", "label": "ภูมิแพ้อาหารหรือสิ่งแวดล้อม" },
+    { "id": "wellness_vitamin", "label": "วิตามิน แร่ธาตุ และชะลอวัย" },
+    { "id": "std_infection", "label": "ตรวจโรคติดต่อทางเพศสัมพันธ์" },
+    { "id": "covid", "label": "ตรวจโควิด-19" }
+  ],
+  "commonSymptoms": [
+    { "id": "fatigue", "label": "อ่อนเพลีย เหนื่อยง่าย พักผ่อนไม่เต็มที่" },
+    { "id": "stress", "label": "เครียดสะสม" },
+    { "id": "irregular_period", "label": "ประจำเดือนมาไม่สม่ำเสมอ" },
+    { "id": "low_energy_male", "label": "พลังงานลดลง (เพศชาย)" },
+    { "id": "rash_allergy", "label": "ผื่นคัน จาม คัดจมูก หรือสงสัยแพ้อาหาร" },
+    { "id": "urinary_std", "label": "ต้องการคัดกรองโรคติดต่อทางเพศสัมพันธ์" },
+    { "id": "respiratory_mild", "label": "มีอาการทางเดินหายใจเล็กน้อย (สงสัยโควิด-19)" },
+    { "id": "none", "label": "ไม่มีอาการผิดปกติ (ตรวจเช็กเบื้องต้น)" }
+  ],
+  "chronicConditionOptions": [
+    { "id": "none", "label": "ไม่มีโรคประจำตัว" },
+    { "id": "metabolic", "label": "เบาหวาน / ความดัน / ไขมันในเลือด" },
+    { "id": "thyroid", "label": "โรคไทรอยด์ / ต่อมไร้ท่อ" },
+    { "id": "liver_kidney", "label": "โรคตับ / โรคไต" },
+    { "id": "allergy_asthma", "label": "ภูมิแพ้ / หอบหืด" },
+    { "id": "other_chronic", "label": "มีโรคประจำตัวอื่น ๆ (ระบุให้แพทย์ทราบ)" }
+  ],
+  "medicationOptions": [
+    { "id": "none", "label": "ไม่ได้ทานยาประจำ" },
+    { "id": "chronic_med", "label": "ทานยารักษาโรคประจำตัว" },
+    { "id": "hormone_med", "label": "ทานยาฮอร์โมน / ยาคุมกำเนิด" },
+    { "id": "supplement", "label": "ทานวิตามินหรืออาหารเสริม" }
+  ],
+  "familyHistoryOptions": [
+    { "id": "none", "label": "ไม่มีประวัติโรคสำคัญในครอบครัว" },
+    { "id": "breast_ovarian_cancer", "label": "มะเร็งเต้านมหรือรังไข่ในครอบครัว" },
+    { "id": "gi_colon_cancer", "label": "มะเร็งลำไส้ ตับ หรือทางเดินอาหารในครอบครัว" },
+    { "id": "other_cancer", "label": "มะเร็งชนิดอื่นในครอบครัว" },
+    { "id": "genetic_carrier", "label": "โรคทางพันธุกรรมในครอบครัว" },
+    { "id": "alzheimer", "label": "ภาวะสมองเสื่อม / อัลไซเมอร์ในครอบครัว" }
+  ],
+  "recentLabOptions": [
+    { "id": "over_1y", "label": "ไม่ได้ตรวจมานานกว่า 1 ปี / ไม่เคยตรวจ" },
+    { "id": "within_1y_normal", "label": "ตรวจภายใน 1 ปีที่ผ่านมา ผลปกติ" },
+    { "id": "within_1y_abnormal", "label": "ตรวจภายใน 1 ปีที่ผ่านมา มีค่าที่แพทย์ให้ติดตาม" }
+  ],
+  "redFlags": [
+    {
+      "id": "chest_pain",
+      "category": "medical",
+      "label": "เจ็บแน่นหน้าอก"
+    },
+    {
+      "id": "dyspnea",
+      "category": "medical",
+      "label": "หายใจลำบาก"
+    },
+    {
+      "id": "neuro_stroke",
+      "category": "medical",
+      "label": "แขนขาอ่อนแรงหรือพูดไม่ชัดเฉียบพลัน"
+    },
+    {
+      "id": "syncope_seizure",
+      "category": "medical",
+      "label": "หมดสติ หรือชัก"
+    },
+    {
+      "id": "severe_bleeding",
+      "category": "medical",
+      "label": "เลือดออกมาก"
+    },
+    {
+      "id": "severe_allergy",
+      "category": "medical",
+      "label": "แพ้รุนแรง (เช่น ปากบวม ตาบวม หายใจติดขัด)"
+    },
+    {
+      "id": "pregnancy_emergency",
+      "category": "medical",
+      "label": "ตั้งครรภ์แล้วมีเลือดออกหรือปวดท้องรุนแรง"
+    },
+    {
+      "id": "self_harm",
+      "category": "self_harm",
+      "label": "มีความคิดทำร้ายตัวเอง"
+    }
+  ],
+  "generalFaqs": [
+    {
+      "id": "faq_specimen",
+      "keywords": ["เก็บตัวอย่าง", "ที่ไหน", "เจาะเลือด", "ปัสสาวะ", "น้ำลาย"],
+      "answer": "การเก็บตัวอย่างขึ้นอยู่กับรายการตรวจแต่ละชุด (เช่น เจาะเลือด เก็บปัสสาวะ หรือเก็บเซลล์กระพุ้งแก้ม) โดยคลินิกและเจ้าหน้าที่จะแจ้งรายละเอียดและนัดหมายจุดเก็บตัวอย่างหลังแพทย์หรือเจ้าหน้าที่ยืนยันรายการครับ"
+    },
+    {
+      "id": "faq_turnaround",
+      "keywords": ["กี่วัน", "รอผล", "รายงานผล", "นานไหม"],
+      "answer": "ระยะเวลารายงานผลแตกต่างกันตามแต่ละชุดตรวจ (เช่น ภูมิแพ้ระบุ 7 วัน โควิด-19 RT-PCR 10–24 ชั่วโมง ส่วนหลายรายการรอ ATGenes ยืนยันระยะเวลา) สามารถตรวจสอบกับเจ้าหน้าที่คลินิกก่อนสั่งตรวจได้ครับ"
+    },
+    {
+      "id": "faq_prepare",
+      "keywords": ["เตรียมตัว", "งดน้ำ", "งดอาหาร", "งดยา"],
+      "answer": "การเตรียมตัวขึ้นอยู่กับรายการที่เลือก เช่น ชุดตรวจวิตามิน/แร่ธาตุบางรายการแนะนำงดวิตามิน 1 วันก่อนตรวจ ส่วนชุดภูมิแพ้ไม่ต้องงดยาแก้แพ้ อย่าหยุดหรือเปลี่ยนยาประจำเองโดยไม่ปรึกษาแพทย์ครับ"
+    },
+    {
+      "id": "faq_result_delivery",
+      "keywords": ["รับผล", "ส่งผล", "ผลตรวจ"],
+      "answer": "ห้องปฏิบัติการ ATGenes ส่งรายงานผลตรวจตรงถึงแพทย์คลินิกผู้ดูแลเพื่อให้แพทย์ช่วยอธิบายผล แอปนี้ไม่เก็บไฟล์ผลตรวจหรือข้อมูลส่วนบุคคลครับ"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule-general-basic",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["general_checkup"],
+      "symptoms": ["none", "fatigue"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "budget",
+      "priority": 100,
+      "codes": ["ATG-C01"],
+      "reason": "รวมการตรวจพื้นฐาน 6 รายการ (เม็ดเลือด น้ำตาลสะสม ไขมัน ตับ ไต) สำหรับการตรวจสุขภาพเบื้องต้น"
+    },
+    {
+      "id": "rule-general-thyroid",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["general_checkup", "hormone_fatigue"],
+      "symptoms": ["fatigue", "irregular_period"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "budget",
+      "priority": 88,
+      "codes": ["ATG-H08"],
+      "reason": "ตรวจระดับฮอร์โมนไทรอยด์เบื้องต้นเพื่อใช้ข้อมูลประกอบการปรึกษาแพทย์"
+    },
+    {
+      "id": "rule-general-onsite",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["general_checkup"],
+      "symptoms": ["none", "fatigue"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["30-39", "40-49", "50-59", "60+"],
+      "tier": "comprehensive",
+      "priority": 82,
+      "codes": ["ATG-C02"],
+      "reason": "ชุดตรวจสุขภาพนอกสถานที่ 15 รายการ รวมค่าพื้นฐาน วิตามิน ฮอร์โมน และสารบ่งชี้มะเร็งพื้นฐาน"
+    },
+    {
+      "id": "rule-hormone-stress-budget",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["hormone_fatigue"],
+      "symptoms": ["stress", "fatigue"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "budget",
+      "priority": 92,
+      "codes": ["ATG-H06", "ATG-H07"],
+      "reason": "ตรวจระดับฮอร์โมน Cortisol และ DHEA เพื่อดูข้อมูลเบื้องต้นด้านความเครียดและต่อมหมวกไต"
+    },
+    {
+      "id": "rule-hormone-female-full",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["hormone_fatigue", "fertility_plan"],
+      "symptoms": ["irregular_period", "fatigue", "stress"],
+      "sex": ["female"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "comprehensive",
+      "priority": 96,
+      "codes": ["ATG-H09"],
+      "reason": "รวมรายการตรวจสมดุลฮอร์โมนเพศหญิง 9 รายการ เพื่อนำผลไปปรึกษาแพทย์"
+    },
+    {
+      "id": "rule-hormone-female-targeted",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["hormone_fatigue", "fertility_plan"],
+      "symptoms": ["irregular_period"],
+      "sex": ["female"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59"],
+      "tier": "budget",
+      "priority": 90,
+      "codes": ["ATG-H01", "ATG-H03"],
+      "reason": "ตรวจฮอร์โมนเพศหญิงรายตัว (Estradiol หรือ Progesterone) สำหรับการตรวจเบื้องต้นตามงบประมาณ"
+    },
+    {
+      "id": "rule-hormone-male-full",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["hormone_fatigue"],
+      "symptoms": ["low_energy_male", "fatigue", "stress"],
+      "sex": ["male"],
+      "ageGroups": ["30-39", "40-49", "50-59", "60+"],
+      "tier": "comprehensive",
+      "priority": 96,
+      "codes": ["ATG-H10"],
+      "reason": "รวมรายการตรวจสมดุลฮอร์โมนเพศชาย 8 รายการ เพื่อนำผลไปปรึกษาแพทย์"
+    },
+    {
+      "id": "rule-hormone-male-budget",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["hormone_fatigue"],
+      "symptoms": ["low_energy_male", "fatigue"],
+      "sex": ["male"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "budget",
+      "priority": 91,
+      "codes": ["ATG-H02"],
+      "reason": "ตรวจระดับฮอร์โมนเพศชาย Testosterone รายการเดี่ยวตามงบประมาณ"
+    },
+    {
+      "id": "rule-fertility-carrier",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["fertility_plan"],
+      "symptoms": ["none", "irregular_period"],
+      "familyHistory": ["genetic_carrier"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49"],
+      "tier": "comprehensive",
+      "priority": 98,
+      "codes": ["ATG-G06"],
+      "reason": "รายการตรวจคัดกรองพาหะโรคทางพันธุกรรม (500+ โรค, 1,000+ ยีน) สำหรับผู้วางแผนมีบุตร ควรปรึกษาแพทย์ก่อนตรวจ"
+    },
+    {
+      "id": "rule-cancer-markers-female",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["cancer_family"],
+      "symptoms": [],
+      "familyHistory": ["breast_ovarian_cancer", "gi_colon_cancer", "other_cancer"],
+      "sex": ["female"],
+      "ageGroups": ["30-39", "40-49", "50-59", "60+"],
+      "tier": "consult",
+      "priority": 89,
+      "codes": ["ATG-T02", "ATG-T03", "ATG-T04"],
+      "reason": "สารบ่งชี้มะเร็ง (CA 125 / CEA / AFP) ไม่ใช้คัดกรองคนทั่วไป ควรปรึกษาแพทย์ก่อนพิจารณาตรวจ"
+    },
+    {
+      "id": "rule-cancer-markers-male",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["cancer_family"],
+      "symptoms": [],
+      "familyHistory": ["gi_colon_cancer", "other_cancer"],
+      "sex": ["male"],
+      "ageGroups": ["40-49", "50-59", "60+"],
+      "tier": "consult",
+      "priority": 90,
+      "codes": ["ATG-T05", "ATG-T03", "ATG-T04"],
+      "reason": "สารบ่งชี้มะเร็งสำหรับเพศชาย (PSA / CEA / AFP) ไม่ใช้คัดกรองคนทั่วไป ควรปรึกษาแพทย์ก่อนพิจารณาตรวจ"
+    },
+    {
+      "id": "rule-cancer-markers-general",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["cancer_family"],
+      "symptoms": [],
+      "familyHistory": ["gi_colon_cancer", "other_cancer"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "consult",
+      "priority": 84,
+      "codes": ["ATG-T03", "ATG-T01"],
+      "reason": "สารบ่งชี้มะเร็งลำไส้ (CEA) และทางเดินอาหาร (CA 19-9) ไม่ใช้คัดกรองคนทั่วไป ควรปรึกษาแพทย์ก่อนพิจารณาตรวจ"
+    },
+    {
+      "id": "rule-cancer-genetic-klear",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["cancer_family"],
+      "symptoms": ["none"],
+      "familyHistory": ["breast_ovarian_cancer", "gi_colon_cancer", "other_cancer"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "standard",
+      "priority": 97,
+      "codes": ["ATG-G05"],
+      "reason": "ชุดตรวจยีนความเสี่ยงมะเร็งทางพันธุกรรม 190 ยีน ควรปรึกษาแพทย์ก่อนตัดสินใจตรวจ"
+    },
+    {
+      "id": "rule-cancer-genetic-brca",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["cancer_family"],
+      "symptoms": ["none"],
+      "familyHistory": ["breast_ovarian_cancer"],
+      "sex": ["female", "male", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "comprehensive",
+      "priority": 95,
+      "codes": ["ATG-G04"],
+      "reason": "รายการตรวจยีน BRCA1 และ BRCA2 สำหรับผู้ที่มีประวัติมะเร็งเต้านมหรือรังไข่ในครอบครัว ควรปรึกษาแพทย์ก่อนตรวจ"
+    },
+    {
+      "id": "rule-allergy-targeted",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["allergy"],
+      "symptoms": ["rash_allergy"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "budget",
+      "priority": 93,
+      "codes": ["ATG-A02", "ATG-A03"],
+      "reason": "ตรวจสารก่อภูมิแพ้ 20 รายการ แยกตามกลุ่มอาหารหรือสิ่งแวดล้อม"
+    },
+    {
+      "id": "rule-allergy-full",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["allergy"],
+      "symptoms": ["rash_allergy"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "comprehensive",
+      "priority": 98,
+      "codes": ["ATG-A01"],
+      "reason": "โปรแกรม THAILAND PROFILE 36 รายการ ครอบคลุมสารก่อภูมิแพ้อาหารและสิ่งแวดล้อม"
+    },
+    {
+      "id": "rule-wellness-budget",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["wellness_vitamin"],
+      "symptoms": ["fatigue", "none"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "budget",
+      "priority": 87,
+      "codes": ["ATG-C05", "ATG-W03"],
+      "reason": "ตรวจระดับแมกนีเซียมหรือสารพิษโลหะหนักในเลือด 5 รายการ สำหรับกลุ่มดูแลสุขภาพเชิงป้องกัน"
+    },
+    {
+      "id": "rule-wellness-standard",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["wellness_vitamin"],
+      "symptoms": ["fatigue", "none"],
+      "familyHistory": ["alzheimer"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "standard",
+      "priority": 95,
+      "codes": ["ATG-V03", "ATG-W04", "ATG-G01"],
+      "reason": "ตรวจระดับแร่ธาตุ-วิตามิน 5 รายการ ระดับ NK Cell หรือยีน ApoE (รายการยีนควรปรึกษาแพทย์ก่อน)"
+    },
+    {
+      "id": "rule-wellness-full",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["wellness_vitamin"],
+      "symptoms": ["fatigue", "none"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["30-39", "40-49", "50-59", "60+"],
+      "tier": "comprehensive",
+      "priority": 91,
+      "codes": ["ATG-V01", "ATG-V02"],
+      "reason": "โปรแกรมตรวจแร่ธาตุและวิตามิน 12–18 รายการ สำหรับนำข้อมูลไปปรึกษาแพทย์"
+    },
+    {
+      "id": "rule-std-urine",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["std_infection"],
+      "symptoms": ["urinary_std"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "standard",
+      "priority": 99,
+      "codes": ["ATG-S01"],
+      "reason": "ตรวจคัดกรองโรคติดต่อทางเพศสัมพันธ์จากปัสสาวะ 14 ชนิด (PCR)"
+    },
+    {
+      "id": "rule-std-mpox",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["std_infection"],
+      "symptoms": ["urinary_std"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "comprehensive",
+      "priority": 80,
+      "codes": ["ATG-S04"],
+      "reason": "ตรวจคัดกรองโรคฝีดาษลิง Clade 1 และ Clade 2 ด้วยวิธี Real-time PCR"
+    },
+    {
+      "id": "rule-covid-atk",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["covid"],
+      "symptoms": ["respiratory_mild"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "budget",
+      "priority": 96,
+      "codes": ["ATG-K05"],
+      "reason": "ตรวจโควิด-19 แบบ ATK พร้อมใบรายงานผลและใบรับรองแพทย์"
+    },
+    {
+      "id": "rule-covid-pcr",
+      "medicalReviewStatus": "รอแพทย์ตรวจ",
+      "goals": ["covid"],
+      "symptoms": ["respiratory_mild"],
+      "sex": ["male", "female", "other"],
+      "ageGroups": ["18-29", "30-39", "40-49", "50-59", "60+"],
+      "tier": "standard",
+      "priority": 94,
+      "codes": ["ATG-K01", "ATG-K03"],
+      "reason": "ตรวจโควิด-19 ด้วยวิธี RT-PCR พร้อมใบรายงานผลและใบรับรองแพทย์"
+    }
+  ]
+}

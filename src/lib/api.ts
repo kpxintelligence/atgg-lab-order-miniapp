@@ -1,4 +1,8 @@
 import type {
+  AdvisorRecommendationItem,
+  AdvisorReferralDraft,
+} from '../advisor/types';
+import type {
   ClinicPricingOverride,
   ClinicStorefront,
   LabOrder,
@@ -243,5 +247,108 @@ export async function fetchLineLogs(
   return {
     logs: (data.logs || []) as LineDispatchLogEntry[],
     envStatus: (data.envStatus || null) as LineEnvStatus | null,
+  };
+}
+
+// =====================================================
+// Embedded Advisor APIs (in-memory mock referrals)
+// =====================================================
+export async function fetchAdvisorStatus(): Promise<{
+  advisorEnabled: boolean;
+  engineMode: string;
+  medicalReviewStatus: string;
+  heldCodes: string[];
+}> {
+  const res = await fetch('/api/advisor/status');
+  if (!res.ok) {
+    return {
+      advisorEnabled: true,
+      engineMode: 'rules-only',
+      medicalReviewStatus: 'รอแพทย์ตรวจ',
+      heldCodes: [],
+    };
+  }
+  return res.json();
+}
+
+export async function fetchAdvisorReferrals(clinicSlug?: string): Promise<AdvisorReferralDraft[]> {
+  const q = clinicSlug ? `?clinicSlug=${encodeURIComponent(clinicSlug)}` : '';
+  const res = await fetch(`/api/advisor/referrals${q}`);
+  if (!res.ok) {
+    throw new Error('โหลดรายการใบแนะนำไม่สำเร็จ');
+  }
+  const data = await res.json();
+  return (data.referrals || []) as AdvisorReferralDraft[];
+}
+
+export async function submitAdvisorReferral(payload: {
+  clinicSlug: string;
+  recommendations: AdvisorRecommendationItem[];
+  budgetNote: string | null;
+  doctorSummary: string;
+}): Promise<AdvisorReferralDraft> {
+  const res = await fetch('/api/advisor/referrals', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'ส่งใบแนะนำให้คลินิกไม่สำเร็จ');
+  }
+  return data.referral as AdvisorReferralDraft;
+}
+
+export async function confirmAdvisorReferral(
+  referralId: string,
+  reviewedBy: string,
+  reviewNote?: string
+): Promise<AdvisorReferralDraft> {
+  const res = await fetch(`/api/advisor/referrals/${encodeURIComponent(referralId)}/confirm`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reviewedBy, reviewNote }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'ยืนยันใบแนะนำไม่สำเร็จ');
+  }
+  return data.referral as AdvisorReferralDraft;
+}
+
+export async function declineAdvisorReferral(
+  referralId: string,
+  reviewedBy: string,
+  reviewNote?: string
+): Promise<AdvisorReferralDraft> {
+  const res = await fetch(`/api/advisor/referrals/${encodeURIComponent(referralId)}/decline`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reviewedBy, reviewNote }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'ปฏิเสธใบแนะนำไม่สำเร็จ');
+  }
+  return data.referral as AdvisorReferralDraft;
+}
+
+export async function createOrderFromReferral(
+  referralId: string,
+  staffName: string,
+  codes?: string[]
+): Promise<{ order: LabOrder; referral: AdvisorReferralDraft }> {
+  const res = await fetch(`/api/advisor/referrals/${encodeURIComponent(referralId)}/create-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffName, codes }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'สร้างคำสั่งซื้อจากใบแนะนำไม่สำเร็จ');
+  }
+  return {
+    order: data.order as LabOrder,
+    referral: data.referral as AdvisorReferralDraft,
   };
 }

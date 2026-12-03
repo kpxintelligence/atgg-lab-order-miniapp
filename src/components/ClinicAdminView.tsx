@@ -18,12 +18,15 @@ import {
   Search,
   Send,
   ShieldCheck,
+  ShoppingCart,
+  Stethoscope,
   Store,
   Tag,
   Trash2,
   Upload,
   Webhook,
 } from 'lucide-react';
+import type { AdvisorReferralDraft } from '../advisor/types';
 import type {
   CatalogDataset,
   ClinicPricingOverride,
@@ -41,6 +44,10 @@ import {
   PAYMENT_METHOD_LABELS,
 } from '../data/mockClinics';
 import {
+  confirmAdvisorReferral,
+  createOrderFromReferral,
+  declineAdvisorReferral,
+  fetchAdvisorReferrals,
   fetchLineLogs,
   fetchLinePreview,
   resetDemoClinics,
@@ -56,16 +63,19 @@ import { LineFlexPreviewCard } from './LineFlexPreviewCard';
 import { ProductThumbnail } from './ProductThumbnail';
 import { PromptPayQrMock } from './PromptPayQrMock';
 
-type ClinicAdminTab = 'brand' | 'pricing' | 'channels' | 'orders';
+export type ClinicAdminTab = 'brand' | 'pricing' | 'referrals' | 'channels' | 'orders';
 
 interface ClinicAdminViewProps {
   clinics: ClinicStorefront[];
   activeClinic: ClinicStorefront;
   dataset: CatalogDataset;
   orders: LabOrder[];
+  initialSectionTab?: ClinicAdminTab;
   onSelectClinic: (clinic: ClinicStorefront) => void;
   onClinicUpdated: (updated: ClinicStorefront) => void;
   onClinicsReplaced: (list: ClinicStorefront[]) => void;
+  onOrderCreatedFromReferral?: (order: LabOrder) => void;
+  onLoadReferralToCart?: (codes: string[]) => void;
   onPreviewStorefront: () => void;
   onOpenSuperAdmin: () => void;
   onOpenDashboard: () => void;
@@ -91,14 +101,42 @@ export function ClinicAdminView({
   activeClinic,
   dataset,
   orders,
+  initialSectionTab = 'brand',
   onSelectClinic,
   onClinicUpdated,
   onClinicsReplaced,
+  onOrderCreatedFromReferral,
+  onLoadReferralToCart,
   onPreviewStorefront,
   onOpenSuperAdmin,
   onOpenDashboard,
 }: ClinicAdminViewProps) {
-  const [sectionTab, setSectionTab] = useState<ClinicAdminTab>('brand');
+  const [sectionTab, setSectionTab] = useState<ClinicAdminTab>(initialSectionTab);
+  const [referrals, setReferrals] = useState<AdvisorReferralDraft[]>([]);
+  const [referralsLoading, setReferralsLoading] = useState(false);
+  const [referralBusyId, setReferralBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSectionTab) {
+      setSectionTab(initialSectionTab);
+    }
+  }, [initialSectionTab]);
+
+  const loadReferrals = useCallback(async () => {
+    setReferralsLoading(true);
+    try {
+      const list = await fetchAdvisorReferrals(activeClinic.slug);
+      setReferrals(list);
+    } catch {
+      // keep existing referrals
+    } finally {
+      setReferralsLoading(false);
+    }
+  }, [activeClinic.slug]);
+
+  useEffect(() => {
+    loadReferrals();
+  }, [loadReferrals]);
 
   // Brand draft state
   const [name, setName] = useState(activeClinic.name);
@@ -710,6 +748,21 @@ export function ClinicAdminView({
         <button
           type="button"
           role="tab"
+          aria-selected={sectionTab === 'referrals'}
+          className={`clinic-admin-tab ${sectionTab === 'referrals' ? 'active' : ''}`}
+          onClick={() => {
+            setSectionTab('referrals');
+            loadReferrals();
+          }}
+          data-testid="clinic-admin-tab-referrals"
+        >
+          <Stethoscope size={15} />
+          <span>ใบแนะนำ ({referrals.length})</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           aria-selected={sectionTab === 'channels'}
           className={`clinic-admin-tab ${sectionTab === 'channels' ? 'active' : ''}`}
           onClick={() => setSectionTab('channels')}
@@ -1143,6 +1196,236 @@ export function ClinicAdminView({
               {saving ? 'กำลังบันทึก...' : 'บันทึกรายการตรวจและราคาขายทั้งหมด'}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* =================================================
+          TAB 2b: ADVISOR REFERRALS (ใบแนะนำรอลูกค้า/คลินิกยืนยัน)
+         ================================================= */}
+      {sectionTab === 'referrals' && (
+        <div className="view-stack" data-testid="clinic-admin-referrals-panel">
+          <div className="panel-card">
+            <div className="card-head-row">
+              <div>
+                <h3 className="card-title">ใบแนะนำชุดตรวจจากลูกค้า ({referrals.length})</h3>
+                <p className="muted-small">
+                  เก็บเฉพาะในหน่วยความจำ (ไม่เขียนข้อมูลสุขภาพลงดิสก์) · แพทย์หรือเจ้าหน้าที่ต้องกดยืนยันก่อนจึงจะส่งเข้าตะกร้าหรือสร้างคำสั่งซื้อได้
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-icon-text"
+                onClick={loadReferrals}
+                disabled={referralsLoading}
+              >
+                <RotateCcw size={14} />
+                รีเฟรช
+              </button>
+            </div>
+          </div>
+
+          {referrals.length === 0 ? (
+            <div className="empty-card">
+              <Stethoscope size={30} />
+              <p>ยังไม่มีใบแนะนำที่ลูกค้าส่งเข้ามาสำหรับคลินิกนี้</p>
+              <button
+                type="button"
+                className="btn-primary btn-compact"
+                onClick={onPreviewStorefront}
+              >
+                ไปหน้าหน้าร้านเพื่อลองใช้ "ช่วยเลือกชุดตรวจ"
+              </button>
+            </div>
+          ) : (
+            <div className="order-list">
+              {referrals.map((ref) => {
+                const isBusy = referralBusyId === ref.id;
+                const statusLabel =
+                  ref.status === 'pending_clinic_review'
+                    ? 'รอคลินิกพิจารณา'
+                    : ref.status === 'confirmed'
+                      ? 'แพทย์/เจ้าหน้าที่ยืนยันแล้ว'
+                      : ref.status === 'converted_to_order'
+                        ? `สร้างออเดอร์แล้ว (${ref.convertedOrderId || ''})`
+                        : 'ปฏิเสธ/นัดพบแพทย์';
+                return (
+                  <article
+                    key={ref.id}
+                    className="panel-card referral-card"
+                    data-testid={`referral-card-${ref.id}`}
+                  >
+                    <div className="order-head-top">
+                      <div>
+                        <span className="order-id tnum">{ref.id}</span>
+                        <span className="muted-small"> · {formatThaiDateTime(ref.createdAt)}</span>
+                      </div>
+                      <span
+                        className={`advisor-single-badge ${
+                          ref.status === 'pending_clinic_review' ? 'badge-hold' : ''
+                        }`}
+                        data-testid={`referral-status-${ref.id}`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <ul className="order-items-ul">
+                      {ref.recommendations.map((rec) => (
+                        <li key={rec.code}>
+                          <span>
+                            <strong>{rec.code}</strong> · {rec.nameTh}
+                          </span>
+                          <span>
+                            {rec.priceHold
+                              ? 'รอยืนยันราคา (งดสั่ง)'
+                              : rec.requiresDoctorConsultOnly
+                                ? 'ปรึกษาแพทย์ก่อน (ไม่สร้างออเดอร์)'
+                                : rec.displayPrice !== null
+                                  ? formatBaht(rec.displayPrice)
+                                  : '-'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {ref.doctorSummary && (
+                      <details className="referral-summary-details">
+                        <summary>ดูสรุปข้อมูลเบื้องต้นสำหรับแพทย์</summary>
+                        <pre className="advisor-summary-pre">{ref.doctorSummary}</pre>
+                      </details>
+                    )}
+
+                    {ref.reviewedBy && (
+                      <div className="muted-small">
+                        ผู้พิจารณา: <strong>{ref.reviewedBy}</strong>
+                        {ref.reviewNote ? ` · ${ref.reviewNote}` : ''}
+                      </div>
+                    )}
+
+                    {ref.status === 'pending_clinic_review' && (
+                      <div className="referral-actions">
+                        <button
+                          type="button"
+                          className="btn-primary btn-compact"
+                          disabled={isBusy}
+                          data-testid={`btn-confirm-referral-${ref.id}`}
+                          onClick={async () => {
+                            setReferralBusyId(ref.id);
+                            setError(null);
+                            try {
+                              const updated = await confirmAdvisorReferral(
+                                ref.id,
+                                activeClinic.staffName,
+                                'แพทย์/เจ้าหน้าที่คลินิกตรวจสอบและยืนยันใบแนะนำแล้ว'
+                              );
+                              setReferrals((prev) =>
+                                prev.map((r) => (r.id === updated.id ? updated : r))
+                              );
+                              showToast(`ยืนยันใบแนะนำ ${updated.id} เรียบร้อยแล้ว`);
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'ยืนยันไม่สำเร็จ');
+                            } finally {
+                              setReferralBusyId(null);
+                            }
+                          }}
+                        >
+                          <Check size={14} />
+                          แพทย์/เจ้าหน้าที่ยืนยันใบแนะนำ
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon-text"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            setReferralBusyId(ref.id);
+                            setError(null);
+                            try {
+                              const updated = await declineAdvisorReferral(
+                                ref.id,
+                                activeClinic.staffName,
+                                'แนะนำให้นัดพบแพทย์ที่คลินิกก่อน'
+                              );
+                              setReferrals((prev) =>
+                                prev.map((r) => (r.id === updated.id ? updated : r))
+                              );
+                              showToast(`อัปเดตสถานะใบแนะนำ ${updated.id} แล้ว`);
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : 'อัปเดตไม่สำเร็จ');
+                            } finally {
+                              setReferralBusyId(null);
+                            }
+                          }}
+                        >
+                          นัดปรึกษาแพทย์ก่อน
+                        </button>
+                      </div>
+                    )}
+
+                    {ref.status === 'confirmed' && (
+                      <div className="referral-actions">
+                        {ref.eligibleCodes.length > 0 ? (
+                          <>
+                            {onLoadReferralToCart && (
+                              <button
+                                type="button"
+                                className="btn-icon-text"
+                                disabled={isBusy}
+                                data-testid={`btn-referral-to-cart-${ref.id}`}
+                                onClick={() => onLoadReferralToCart(ref.eligibleCodes)}
+                              >
+                                <ShoppingCart size={14} />
+                                ส่งเข้าตะกร้า ({ref.eligibleCodes.length} รายการ)
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn-primary btn-compact"
+                              disabled={isBusy}
+                              data-testid={`btn-referral-create-order-${ref.id}`}
+                              onClick={async () => {
+                                setReferralBusyId(ref.id);
+                                setError(null);
+                                try {
+                                  const res = await createOrderFromReferral(
+                                    ref.id,
+                                    activeClinic.staffName
+                                  );
+                                  setReferrals((prev) =>
+                                    prev.map((r) =>
+                                      r.id === res.referral.id ? res.referral : r
+                                    )
+                                  );
+                                  onOrderCreatedFromReferral?.(res.order);
+                                  showToast(
+                                    `สร้างคำสั่งซื้อ ${res.order.id} จากใบแนะนำ ${ref.id} แล้ว`
+                                  );
+                                } catch (err) {
+                                  setError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'สร้างคำสั่งซื้อไม่สำเร็จ'
+                                  );
+                                } finally {
+                                  setReferralBusyId(null);
+                                }
+                              }}
+                            >
+                              <CheckCircle2 size={14} />
+                              สร้างคำสั่งซื้อ ({ref.eligibleCodes.length} รายการ)
+                            </button>
+                          </>
+                        ) : (
+                          <div className="pricing-row-hold-note">
+                            รายการทั้งหมดในใบแนะนำนี้เป็นกลุ่ม "ปรึกษาแพทย์ก่อน" หรือ "รอยืนยันราคา" จึงไม่สร้างตะกร้า/คำสั่งซื้ออัตโนมัติ
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

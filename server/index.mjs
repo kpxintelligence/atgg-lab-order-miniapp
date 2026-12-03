@@ -3,6 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  confirmReferralDraft,
+  createReferralDraft,
+  declineReferralDraft,
+  evaluateAdvisorServer,
+  getReferralById,
+  isAdvisorEnabled,
+  listReferrals,
+  loadAdvisorRules,
+  markReferralConverted,
+  resetInMemoryReferrals,
+} from './advisorCore.mjs';
+import {
   appendLineLog,
   buildOrderCreatedFlex,
   buildOrderStatusUpdatedFlex,
@@ -717,7 +729,231 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (pathname === '/api/health' && req.method === 'GET') {
-      return sendJson(res, 200, { ok: true, mode: 'local-prototype' });
+      return sendJson(res, 200, {
+        ok: true,
+        mode: 'local-prototype',
+        advisorEnabled: isAdvisorEnabled(),
+      });
+    }
+
+    // =====================================================
+    // Embedded Lab Advisor APIs (Rules-only, in-memory only — NEVER writes health data to disk)
+    // =====================================================
+    if (pathname === '/api/advisor/status' && req.method === 'GET') {
+      const rules = loadAdvisorRules();
+      const priceHold = loadPriceHoldConfig();
+      return sendJson(res, 200, {
+        advisorEnabled: isAdvisorEnabled(),
+        engineMode: 'rules-only',
+        medicalReviewStatus: rules.medicalReviewStatus,
+        heldCodes: Array.from(priceHold.heldCodes),
+      });
+    }
+
+    if (pathname === '/api/advisor/evaluate' && req.method === 'POST') {
+      const body = await readBody(req);
+      const intake = body.intake && typeof body.intake === 'object' ? body.intake : {};
+      if (!isAdvisorEnabled()) {
+        return sendJson(res, 200, evaluateAdvisorServer(intake, null));
+      }
+      if (!intake.consented || !intake.age18Confirmed) {
+        return sendJson(res, 400, {
+          error: 'กรุณายืนยันอายุ 18 ปีขึ้นไปและความยินยอมก่อนเริ่มประเมินเบื้องต้น',
+          code: 'CONSENT_REQUIRED',
+        });
+      }
+      const clinics = readClinics();
+      const matchedClinic = body.clinicSlug
+        ? clinics.find((c) => c.slug === body.clinicSlug) || null
+        : null;
+      const result = evaluateAdvisorServer(intake, matchedClinic);
+      return sendJson(res, 200, result);
+    }
+
+    if (pathname === '/api/advisor/referrals' && req.method === 'GET') {
+      const clinicSlug = url.searchParams.get('clinicSlug') || undefined;
+      return sendJson(res, 200, { referrals: listReferrals(clinicSlug) });
+    }
+
+    if (pathname === '/api/advisor/referrals/reset' && req.method === 'POST') {
+      resetInMemoryReferrals();
+      return sendJson(res, 200, { ok: true, referrals: [] });
+    }
+
+    if (pathname === '/api/advisor/referrals' && req.method === 'POST') {
+      if (!isAdvisorEnabled()) {
+        return sendJson(res, 503, { error: 'ระบบช่วยเลือกชุดตรวจปิดใช้งานชั่วคราว', code: 'ADVISOR_DISABLED' });
+      }
+      const body = await readBody(req);
+      const slug = String(body.clinicSlug || '').trim();
+      const clinics = readClinics();
+      const clinic = clinics.find((c) => c.slug === slug) || clinics[0];
+      if (!clinic) {
+        return sendJson(res, 404, { error: 'ไม่พบร้านคลินิก' });
+      }
+      const recommendations = Array.isArray(body.recommendations) ? body.recommendations : [];
+      if (recommendations.length === 0) {
+        return sendJson(res, 400, { error: 'ไม่มีรายการตรวจสำหรับสร้างใบแนะนำ' });
+      }
+      const doctorSummary = String(body.doctorSummary || '');
+      if (/\b\d{13}\b/.test(doctorSummary.replace(/[-\s]/g, ''))) {
+        return sendJson(res, 400, {
+          error: 'ตรวจพบตัวเลข 13 หลัก ห้ามใส่เลขบัตรประชาชนหรือข้อมูลผู้ป่วยจริง',
+        });
+      }
+      const referral = createReferralDraft({
+        clinic,
+        recommendations,
+        budgetNote: body.budgetNote || null,
+        doctorSummary,
+      });
+      return sendJson(res, 201, { referral });
+    }
+
+    const referralConfirmMatch = pathname.match(/^\/api\/advisor\/referrals\/([^/]+)\/confirm$/);
+    if (referralConfirmMatch && req.method === 'PATCH') {
+      const id = decodeURIComponent(referralConfirmMatch[1]);
+      const body = await readBody(req);
+      const referral = confirmReferralDraft(id, {
+        reviewedBy: body.reviewedBy,
+        reviewNote: body.reviewNote,
+      });
+      if (!referral) {
+        return sendJson(res, 404, { error: 'ไม่พบใบแนะนำนี้' });
+      }
+      return sendJson(res, 200, { referral });
+    }
+
+    const referralDeclineMatch = pathname.match(/^\/api\/advisor\/referrals\/([^/]+)\/decline$/);
+    if (referralDeclineMatch && req.method === 'PATCH') {
+      const id = decodeURIComponent(referralDeclineMatch[1]);
+      const body = await readBody(req);
+      const referral = declineReferralDraft(id, {
+        reviewedBy: body.reviewedBy,
+        reviewNote: body.reviewNote,
+      });
+      if (!referral) {
+        return sendJson(res, 404, { error: 'ไม่พบใบแนะนำนี้' });
+      }
+      return sendJson(res, 200, { referral });
+    }
+
+    const referralOrderMatch = pathname.match(/^\/api\/advisor\/referrals\/([^/]+)\/create-order$/);
+    if (referralOrderMatch && req.method === 'POST') {
+      const id = decodeURIComponent(referralOrderMatch[1]);
+      const referral = getReferralById(id);
+      if (!referral) {
+        return sendJson(res, 404, { error: 'ไม่พบใบแนะนำนี้' });
+      }
+      if (referral.status !== 'confirmed') {
+        return sendJson(res, 400, {
+          error: 'ใบแนะนำยังไม่ได้รับการยืนยันจากแพทย์หรือเจ้าหน้าที่คลินิก ไม่สามารถสร้างคำสั่งซื้อได้',
+          code: 'REFERRAL_NOT_CONFIRMED',
+        });
+      }
+
+      const body = await readBody(req);
+      const priceHold = loadPriceHoldConfig();
+      const rules = loadAdvisorRules();
+      const consultOnlySet = new Set(rules.consultOnlyCodes || []);
+      const consultOnlyCatSet = new Set(
+        rules.consultOnlyCategories || ['ยีนและพันธุกรรม', 'สารบ่งชี้มะเร็ง']
+      );
+      const catalog = loadCatalog();
+      const byCode = new Map(catalog.items.map((it) => [it.code, it]));
+
+      const requestedCodes =
+        Array.isArray(body.codes) && body.codes.length > 0
+          ? body.codes.map((c) => String(c))
+          : referral.eligibleCodes;
+
+      if (!Array.isArray(requestedCodes) || requestedCodes.length === 0) {
+        return sendJson(res, 400, {
+          error: 'ใบแนะนำนี้ไม่มีรายการที่เปิดสั่งซื้อตรงได้ (รายการทั้งหมดต้องปรึกษาแพทย์ก่อนหรือรอยืนยันราคา)',
+          code: 'NO_ELIGIBLE_ITEMS',
+        });
+      }
+
+      const clinics = readClinics();
+      const clinic = clinics.find((c) => c.slug === referral.clinicSlug) || clinics[0];
+      const overrides = clinic?.pricingOverrides || {};
+      const validatedItems = [];
+
+      for (const code of requestedCodes) {
+        const found = byCode.get(code);
+        if (!found) {
+          return sendJson(res, 400, { error: `ไม่พบรหัสชุดตรวจ ${code}` });
+        }
+        if (priceHold.heldCodes.has(found.code)) {
+          return sendJson(res, 400, {
+            error: `รายการ ${found.code} อยู่ระหว่าง${priceHold.badgeLabel} ยังไม่เปิดให้สั่งซื้อ`,
+            code: 'PRICE_HOLD',
+            heldCode: found.code,
+          });
+        }
+        if (consultOnlySet.has(found.code) || consultOnlyCatSet.has(found.category)) {
+          return sendJson(res, 400, {
+            error: `รายการ ${found.code} เป็นกลุ่มปรึกษาแพทย์ก่อน ไม่เปิดสร้างคำสั่งซื้ออัตโนมัติ`,
+            code: 'CONSULT_ONLY',
+            consultCode: found.code,
+          });
+        }
+        const ov = overrides[found.code];
+        const clinicUnitPrice =
+          ov && typeof ov.clinicPrice === 'number' && ov.clinicPrice > 0
+            ? ov.clinicPrice
+            : found.price;
+
+        validatedItems.push({
+          code: found.code,
+          nameTh: found.nameTh,
+          category: found.category,
+          specimen: found.specimen,
+          unitPrice: found.price,
+          subtotal: found.price,
+          clinicUnitPrice,
+          clinicSubtotal: clinicUnitPrice,
+          quantity: 1,
+        });
+      }
+
+      const orders = readOrders();
+      const nowIso = new Date().toISOString();
+      const staffName = String(body.staffName || referral.reviewedBy || clinic.staffName).trim();
+      const newOrder = {
+        id: generateNextOrderId(orders),
+        clinicId: clinic.clinicId,
+        clinicSlug: clinic.slug,
+        clinicName: clinic.name,
+        clinicType: clinic.clinicType,
+        staffName,
+        lineUserId: clinic.lineUserId,
+        contactPhone: clinic.contactPhone,
+        deliveryAddress: clinic.deliveryAddress,
+        note: `สร้างจากใบแนะนำ ${referral.id} หลังแพทย์/เจ้าหน้าที่คลินิกยืนยันแล้ว (ข้อมูลสมมติ)`,
+        paymentMethod: 'b2b_invoice_mock',
+        slipSimulated: false,
+        items: validatedItems,
+        totalKits: validatedItems.reduce((sum, it) => sum + it.quantity, 0),
+        referenceTotal: validatedItems.reduce((sum, it) => sum + it.subtotal, 0),
+        clinicTotal: validatedItems.reduce((sum, it) => sum + it.clinicSubtotal, 0),
+        status: 'pending_review',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        statusHistory: [
+          {
+            status: 'pending_review',
+            updatedAt: nowIso,
+            updatedBy: staffName,
+            note: `สร้างคำสั่งซื้อจากใบแนะนำ ${referral.id} ที่คลินิกยืนยันแล้ว`,
+          },
+        ],
+      };
+
+      orders.unshift(newOrder);
+      writeOrders(orders);
+      const updatedReferral = markReferralConverted(referral.id, newOrder.id);
+      return sendJson(res, 201, { order: newOrder, referral: updatedReferral });
     }
 
     if (pathname === '/api/catalog' && req.method === 'GET') {
