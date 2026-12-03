@@ -10,6 +10,7 @@ import { FALLBACK_CLINIC_STOREFRONTS } from './data/mockClinics';
 import { initLiffSession } from './lib/liffAdapter';
 import { fetchClinics, fetchOrders } from './lib/api';
 import { formatBaht } from './lib/format';
+import { isPriceHeld } from './lib/priceHold';
 import {
   getClinicSellingPrice,
   isItemEnabledForClinic,
@@ -152,11 +153,12 @@ export function App() {
     };
   }, [activeClinic]);
 
-  // Drop cart items that the clinic disabled in Clinic Admin
+  // Drop cart items that the clinic disabled in Clinic Admin or are on price hold
   useEffect(() => {
     setCart((prev) => {
-      const filtered = prev.filter((entry) =>
-        isItemEnabledForClinic(activeClinic, entry.item.code)
+      const filtered = prev.filter(
+        (entry) =>
+          !isPriceHeld(entry.item.code) && isItemEnabledForClinic(activeClinic, entry.item.code)
       );
       return filtered.length === prev.length ? prev : filtered;
     });
@@ -212,6 +214,9 @@ export function App() {
   }
 
   function handleUpdateCart(item: CatalogItem, delta: number) {
+    if (delta > 0 && isPriceHeld(item.code)) {
+      return;
+    }
     setCart((prev) => {
       const idx = prev.findIndex((e) => e.item.code === item.code);
       if (idx === -1) {

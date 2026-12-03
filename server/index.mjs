@@ -19,6 +19,7 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const CATALOG_PATH = path.join(ROOT_DIR, 'src', 'data', 'catalog.json');
+const PRICE_HOLD_CONFIG_PATH = path.join(ROOT_DIR, 'src', 'data', 'priceHoldConfig.json');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const ORDERS_PATH = path.join(DATA_DIR, 'orders.json');
 const CLINICS_PATH = path.join(DATA_DIR, 'clinics.json');
@@ -50,6 +51,18 @@ const ALLOWED_UPLOAD_MIMES = {
 function loadCatalog() {
   const raw = fs.readFileSync(CATALOG_PATH, 'utf-8');
   return JSON.parse(raw);
+}
+
+function loadPriceHoldConfig() {
+  const raw = fs.readFileSync(PRICE_HOLD_CONFIG_PATH, 'utf-8');
+  const parsed = JSON.parse(raw);
+  return {
+    badgeLabel: String(parsed.badgeLabel || 'รอยืนยันราคา'),
+    notice: String(
+      parsed.notice || 'รายการนี้อยู่ระหว่างยืนยันราคากับ ATGenes จึงยังไม่เปิดให้สั่งซื้อ'
+    ),
+    heldCodes: new Set(Array.isArray(parsed.heldCodes) ? parsed.heldCodes : []),
+  };
 }
 
 function buildSeedClinics() {
@@ -953,11 +966,19 @@ const server = http.createServer(async (req, res) => {
       const overrides = matchedClinic?.pricingOverrides || {};
 
       const validatedItems = [];
+      const priceHold = loadPriceHoldConfig();
       for (const reqItem of body.items) {
         const found = byCode.get(reqItem.code);
         const qty = Number(reqItem.quantity);
         if (!found) {
           return sendJson(res, 400, { error: `ไม่พบรหัสชุดตรวจ ${reqItem.code} ในแค็ตตาล็อก` });
+        }
+        if (priceHold.heldCodes.has(found.code)) {
+          return sendJson(res, 400, {
+            error: `รายการ ${found.code} (${found.nameTh}) อยู่ระหว่าง${priceHold.badgeLabel} ยังไม่เปิดให้สั่งซื้อ`,
+            code: 'PRICE_HOLD',
+            heldCode: found.code,
+          });
         }
         if (!Number.isInteger(qty) || qty < 1 || qty > 500) {
           return sendJson(res, 400, { error: `จำนวนชุดตรวจของ ${found.code} ต้องอยู่ระหว่าง 1–500` });

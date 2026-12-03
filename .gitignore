@@ -9,3 +9,4 @@ data/line-dispatch-log.json
 data/uploads/
 *.log
 .DS_Store
+.omc/

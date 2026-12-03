@@ -19,6 +19,7 @@ import { LINE_PAY_MODE_LABELS, PAYMENT_METHOD_LABELS } from '../data/mockClinics
 import { formatBaht } from '../lib/format';
 import { createOrder } from '../lib/api';
 import { sendOrderSummaryToLine } from '../lib/liffAdapter';
+import { isPriceHeld, PRICE_HOLD_BADGE } from '../lib/priceHold';
 import { getClinicSellingPrice } from '../lib/pricing';
 import { ProductThumbnail } from './ProductThumbnail';
 import { PromptPayQrMock } from './PromptPayQrMock';
@@ -88,6 +89,13 @@ export function CartView({
     e.preventDefault();
     setError(null);
     if (cart.length === 0) return;
+    const heldEntry = cart.find((entry) => isPriceHeld(entry.item.code));
+    if (heldEntry) {
+      setError(
+        `รายการ ${heldEntry.item.code} อยู่ระหว่าง${PRICE_HOLD_BADGE} ยังไม่เปิดให้สั่งซื้อ`
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {

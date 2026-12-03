@@ -50,6 +50,7 @@ import {
   uploadClinicImage,
 } from '../lib/api';
 import { formatBaht, formatThaiDateTime } from '../lib/format';
+import { isPriceHeld, PRICE_HOLD_BADGE, PRICE_HOLD_NOTICE } from '../lib/priceHold';
 import { computeSalesAnalytics } from '../lib/salesAnalytics';
 import { LineFlexPreviewCard } from './LineFlexPreviewCard';
 import { ProductThumbnail } from './ProductThumbnail';
@@ -241,6 +242,7 @@ export function ClinicAdminView({
     let enabledCount = 0;
     let customPriceCount = 0;
     for (const item of dataset.items) {
+      if (isPriceHeld(item.code)) continue;
       const ov = overridesDraft[item.code];
       const enabled = ov ? ov.enabled !== false : true;
       if (enabled) enabledCount += 1;
@@ -1032,11 +1034,12 @@ export function ClinicAdminView({
 
           <div className="pricing-list">
             {filteredCatalog.map((item) => {
+              const held = isPriceHeld(item.code);
               const ov = overridesDraft[item.code];
-              const isEnabled = ov ? ov.enabled !== false : true;
-              const inputStr = priceInputs[item.code] ?? '';
+              const isEnabled = !held && (ov ? ov.enabled !== false : true);
+              const inputStr = held ? '' : (priceInputs[item.code] ?? '');
               const effectivePrice =
-                ov && typeof ov.clinicPrice === 'number' && ov.clinicPrice > 0
+                !held && ov && typeof ov.clinicPrice === 'number' && ov.clinicPrice > 0
                   ? ov.clinicPrice
                   : item.price;
               const diff = effectivePrice - item.price;
@@ -1064,58 +1067,66 @@ export function ClinicAdminView({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isEnabled}
-                      className={`toggle-pill ${isEnabled ? 'on' : 'off'}`}
-                      onClick={() => handleToggleItemEnabled(item.code)}
-                    >
-                      <span className="toggle-pill-knob" />
-                      <span className="toggle-pill-label">{isEnabled ? 'เปิดขาย' : 'ปิด'}</span>
-                    </button>
+                    {held ? (
+                      <span className="row-tag-hold">{PRICE_HOLD_BADGE}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isEnabled}
+                        className={`toggle-pill ${isEnabled ? 'on' : 'off'}`}
+                        onClick={() => handleToggleItemEnabled(item.code)}
+                      >
+                        <span className="toggle-pill-knob" />
+                        <span className="toggle-pill-label">{isEnabled ? 'เปิดขาย' : 'ปิด'}</span>
+                      </button>
+                    )}
                   </div>
 
-                  <div className="pricing-row-editor">
-                    <div className="pricing-input-group">
-                      <label htmlFor={`price-${item.code}`}>ราคาขายหน้าร้านคลินิก (บาท)</label>
-                      <div className="pricing-input-wrap">
-                        <input
-                          id={`price-${item.code}`}
-                          type="text"
-                          inputMode="numeric"
-                          value={inputStr}
-                          disabled={!isEnabled}
-                          placeholder={`${item.price} (ราคาอ้างอิง)`}
-                          onChange={(e) => handlePriceInputChange(item.code, e.target.value)}
-                        />
-                        {inputStr !== '' && (
-                          <button
-                            type="button"
-                            className="btn-clear-price"
-                            onClick={() => handleClearItemPrice(item.code)}
-                            title="กลับไปใช้ราคาอ้างอิง"
-                          >
-                            รีเซ็ต
-                          </button>
+                  {held ? (
+                    <div className="pricing-row-hold-note">{PRICE_HOLD_NOTICE}</div>
+                  ) : (
+                    <div className="pricing-row-editor">
+                      <div className="pricing-input-group">
+                        <label htmlFor={`price-${item.code}`}>ราคาขายหน้าร้านคลินิก (บาท)</label>
+                        <div className="pricing-input-wrap">
+                          <input
+                            id={`price-${item.code}`}
+                            type="text"
+                            inputMode="numeric"
+                            value={inputStr}
+                            disabled={!isEnabled}
+                            placeholder={`${item.price} (ราคาอ้างอิง)`}
+                            onChange={(e) => handlePriceInputChange(item.code, e.target.value)}
+                          />
+                          {inputStr !== '' && (
+                            <button
+                              type="button"
+                              className="btn-clear-price"
+                              onClick={() => handleClearItemPrice(item.code)}
+                              title="กลับไปใช้ราคาอ้างอิง"
+                            >
+                              รีเซ็ต
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pricing-diff-box tnum">
+                        {diff === 0 ? (
+                          <span className="diff-neutral">ใช้ราคาอ้างอิง ATGG</span>
+                        ) : diff > 0 ? (
+                          <span className="diff-positive">
+                            +{formatBaht(diff)} (+{diffPct}%)
+                          </span>
+                        ) : (
+                          <span className="diff-negative">
+                            {formatBaht(diff)} ({diffPct}%)
+                          </span>
                         )}
                       </div>
                     </div>
-
-                    <div className="pricing-diff-box tnum">
-                      {diff === 0 ? (
-                        <span className="diff-neutral">ใช้ราคาอ้างอิง ATGG</span>
-                      ) : diff > 0 ? (
-                        <span className="diff-positive">
-                          +{formatBaht(diff)} (+{diffPct}%)
-                        </span>
-                      ) : (
-                        <span className="diff-negative">
-                          {formatBaht(diff)} ({diffPct}%)
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  )}
                 </div>
               );
             })}

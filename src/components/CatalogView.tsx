@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { CatalogDataset, CatalogItem, ClinicStorefront } from '../types';
 import { formatBaht } from '../lib/format';
+import { isPriceHeld, PRICE_HOLD_BADGE } from '../lib/priceHold';
 import {
   getClinicSellingPrice,
   hasCustomClinicPrice,
@@ -257,10 +258,11 @@ export function CatalogView({
         <div className="catalog-rows" role="list">
           {filteredItems.map((item) => {
             const qty = cartQuantities[item.code] || 0;
+            const held = isPriceHeld(item.code);
             const showStarterTag =
-              activeTab !== RECOMMENDED_TAB && item.cpoStarterGroups.length > 0;
-            const sellingPrice = getClinicSellingPrice(activeClinic, item);
-            const isCustomPrice = hasCustomClinicPrice(activeClinic, item);
+              !held && activeTab !== RECOMMENDED_TAB && item.cpoStarterGroups.length > 0;
+            const sellingPrice = held ? item.price : getClinicSellingPrice(activeClinic, item);
+            const isCustomPrice = !held && hasCustomClinicPrice(activeClinic, item);
 
             return (
               <div key={item.code} className="catalog-row" role="listitem">
@@ -293,7 +295,13 @@ export function CatalogView({
                     <h3 className="catalog-row-title">{item.nameTh}</h3>
                     <div className="catalog-row-meta">
                       <span className="catalog-row-spec">{buildSecondaryMeta(item)}</span>
-                      {showStarterTag && <span className="row-tag-rec">แนะนำ</span>}
+                      {held ? (
+                        <span className="row-tag-hold" data-testid={`price-hold-badge-${item.code}`}>
+                          {PRICE_HOLD_BADGE}
+                        </span>
+                      ) : (
+                        showStarterTag && <span className="row-tag-rec">แนะนำ</span>
+                      )}
                     </div>
                   </div>
 
@@ -316,7 +324,17 @@ export function CatalogView({
                     </div>
 
                     <div className="catalog-row-action">
-                      {qty === 0 ? (
+                      {held ? (
+                        <button
+                          type="button"
+                          className="btn-plus-sm btn-plus-disabled"
+                          disabled
+                          aria-label={`${item.nameTh} ${PRICE_HOLD_BADGE} ยังไม่เปิดให้สั่งซื้อ`}
+                          title={PRICE_HOLD_BADGE}
+                        >
+                          <Plus size={16} strokeWidth={2} />
+                        </button>
+                      ) : qty === 0 ? (
                         <button
                           type="button"
                           className="btn-plus-sm"

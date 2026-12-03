@@ -3,6 +3,7 @@ import { CenterPopup, List, Popup, Stepper } from 'antd-mobile';
 import { X } from 'lucide-react';
 import type { CatalogItem, ClinicStorefront } from '../types';
 import { formatBaht } from '../lib/format';
+import { isPriceHeld, PRICE_HOLD_BADGE, PRICE_HOLD_NOTICE } from '../lib/priceHold';
 import { getClinicSellingPrice, hasCustomClinicPrice } from '../lib/pricing';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { ProductThumbnail } from './ProductThumbnail';
@@ -29,8 +30,9 @@ export function ItemDetailModal({
     setQty(1);
   }, [item?.code]);
 
-  const sellingPrice = item ? getClinicSellingPrice(activeClinic, item) : 0;
-  const isCustomPrice = item ? hasCustomClinicPrice(activeClinic, item) : false;
+  const held = item ? isPriceHeld(item.code) : false;
+  const sellingPrice = item ? (held ? item.price : getClinicSellingPrice(activeClinic, item)) : 0;
+  const isCustomPrice = item ? !held && hasCustomClinicPrice(activeClinic, item) : false;
 
   const modalContent = item ? (
     <div className="sheet-shell">
@@ -72,7 +74,9 @@ export function ItemDetailModal({
             <div className="sheet-price-strip">
               <div className="sheet-price-row">
                 <span className="sheet-price-main tnum">{formatBaht(sellingPrice)}</span>
-                {isCustomPrice ? (
+                {held ? (
+                  <span className="row-tag-hold">{PRICE_HOLD_BADGE}</span>
+                ) : isCustomPrice ? (
                   <span className="price-clinic-tag">ราคาขายคลินิก</span>
                 ) : (
                   item.normalPrice &&
@@ -82,9 +86,11 @@ export function ItemDetailModal({
                 )}
               </div>
               <div className="sheet-price-note tnum">
-                {isCustomPrice
-                  ? `ราคาขายหน้าร้านของ ${activeClinic.name} · ราคาอ้างอิง ATGG ${formatBaht(item.price)} (${item.priceSource})`
-                  : `ราคาขายปลีกอ้างอิง (${item.priceSource}) ยังไม่ใช่ราคาส่งสำหรับคลินิก`}
+                {held
+                  ? PRICE_HOLD_NOTICE
+                  : isCustomPrice
+                    ? `ราคาขายหน้าร้านของ ${activeClinic.name} · ราคาอ้างอิง ATGG ${formatBaht(item.price)} (${item.priceSource})`
+                    : `ราคาขายปลีกอ้างอิง (${item.priceSource}) ยังไม่ใช่ราคาส่งสำหรับคลินิก`}
               </div>
             </div>
           </div>
@@ -145,36 +151,50 @@ export function ItemDetailModal({
       </div>
 
       <div className="sheet-footer-wrap">
-        {currentCartQty > 0 && (
-          <div className="sheet-cart-note tnum">มีรายการนี้ในตะกร้าแล้ว {currentCartQty} ชุด</div>
+        {held ? (
+          <div className="sheet-footer">
+            <button
+              type="button"
+              className="btn-solid-primary btn-hold-disabled flex-1"
+              disabled
+            >
+              {PRICE_HOLD_BADGE} · ยังไม่เปิดให้สั่งซื้อ
+            </button>
+          </div>
+        ) : (
+          <>
+            {currentCartQty > 0 && (
+              <div className="sheet-cart-note tnum">มีรายการนี้ในตะกร้าแล้ว {currentCartQty} ชุด</div>
+            )}
+            <div className="sheet-footer">
+              <Stepper
+                min={1}
+                max={200}
+                value={qty}
+                onChange={(val) => setQty(val)}
+                style={{
+                  '--border': '1px solid #dfe2e6',
+                  '--border-radius': '8px',
+                  '--height': '42px',
+                  '--input-width': '38px',
+                  '--button-width': '34px',
+                  '--button-background-color': '#ffffff',
+                  '--input-background-color': '#ffffff',
+                }}
+              />
+              <button
+                type="button"
+                className="btn-solid-primary flex-1 tnum"
+                onClick={() => {
+                  onAdd(item, qty);
+                  onClose();
+                }}
+              >
+                เพิ่มลงตะกร้า · {formatBaht(sellingPrice * qty)}
+              </button>
+            </div>
+          </>
         )}
-        <div className="sheet-footer">
-          <Stepper
-            min={1}
-            max={200}
-            value={qty}
-            onChange={(val) => setQty(val)}
-            style={{
-              '--border': '1px solid #dfe2e6',
-              '--border-radius': '8px',
-              '--height': '42px',
-              '--input-width': '38px',
-              '--button-width': '34px',
-              '--button-background-color': '#ffffff',
-              '--input-background-color': '#ffffff',
-            }}
-          />
-          <button
-            type="button"
-            className="btn-solid-primary flex-1 tnum"
-            onClick={() => {
-              onAdd(item, qty);
-              onClose();
-            }}
-          >
-            เพิ่มลงตะกร้า · {formatBaht(sellingPrice * qty)}
-          </button>
-        </div>
       </div>
     </div>
   ) : null;
